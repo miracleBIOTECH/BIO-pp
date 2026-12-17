@@ -1,207 +1,126 @@
-# BIO REAL ONE - Bio Intelligent Oracle
-# ONE APP - EVERYTHING REAL - INSTALLER + WEB
-# Built in Abuja, Nigeria | Offline-First for Installer, Online for Web
-# Real Sources: PubChem, UniProt, PubMed NCBI, AutoDock Vina, RDKit
-# RULE: If it is not real, it is NOT here.
+import streamlit as st, urllib.parse, urllib.request, json, re
+import pandas as pd, numpy as np
 
-import streamlit as st
-import urllib.request, urllib.parse, json, subprocess, os, csv, math, io
-from collections import Counter
+st.set_page_config(page_title="BIO", page_icon="🧬", layout="wide")
+st.title("🧬 BIO – Bio Intelligent Oracle")
+st.caption("Unveiling the Mystery of Life. | Built in Nigeria, for the World")
+if "lib" not in st.session_state: st.session_state.lib=[]
 
-st.set_page_config(page_title="BIO REAL ONE", page_icon="🧬", layout="wide")
-st.title("🧬 BIO REAL ONE — Bio Intelligent Oracle")
-st.subheader("Unveiling the Mystery of Life. | Abuja, Nigeria")
-st.caption("If it is not real, it is not here. | Sources: PubChem, UniProt, PubMed, Vina | Lab validation still required.")
+def get_json(url):
+    req=urllib.request.Request(url,headers={"User-Agent":"BIO/1.0"})
+    with urllib.request.urlopen(req,timeout=25) as r: return json.loads(r.read().decode())
 
-def fetch_json(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "BIO-REAL/1.0"})
-    with urllib.request.urlopen(req, timeout=15) as r:
-        return json.loads(r.read().decode())
+@st.cache_data(ttl=3600)
+def pubchem(name):
+    s=urllib.parse.quote(name.strip())
+    props="MolecularFormula,MolecularWeight,XLogP,HBondDonorCount,HBondAcceptorCount,RotatableBondCount,TPSA,SMILES,ConnectivitySMILES,IUPACName,ExactMass"
+    p=get_json(f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{s}/property/{props}/JSON")["PropertyTable"]["Properties"][0]
+    cid=get_json(f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{s}/cids/JSON")["IdentifierList"]["CID"][0]
+    return p,cid
 
-# ===== SIDEBAR - Choose Module =====
-menu = st.sidebar.radio("Choose Module:", [
-    "1. Real Compound (PubChem)",
-    "2. Real Protein (UniProt)",
-    "3. Real PubMed",
-    "4. Real Docking (Vina)",
-    "5. DNA / Protein Calculator (Real)",
-    "6. Your Data -> Real Graph",
-    "7. What Is NOT Here (Honest)"
-])
+@st.cache_data(ttl=3600)
+def uniprot(q):
+    return get_json(f"https://rest.uniprot.org/uniprotkb/search?query={urllib.parse.quote(q)}&size=5&format=json&fields=accession,id,protein_name,organism_name,length,sequence")["results"]
 
-# ===== 1. REAL COMPOUND =====
-if menu.startswith("1."):
-    st.header("1. Real Compound")
-    name = st.text_input("Compound name:", "Curcumin")
-    if st.button("FETCH REAL COMPOUND"):
-        if not name.strip():
-            st.warning("Type compound. Example: Curcumin, Quercetin, Acarbose")
-        else:
-            with st.spinner(f"Fetching REAL {name} from PubChem..."):
-                try:
-                    q = urllib.parse.quote(name)
-                    url = f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{q}/property/MolecularFormula,MolecularWeight,CanonicalSMILES,IUPACName,XLogP,HydrogenBondDonorCount,HydrogenBondAcceptorCount,RotatableBondCount/JSON"
-                    data = fetch_json(url)
-                    p = data["PropertyTable"]["Properties"][0]
-                    st.success("REAL RESULT - PubChem")
-                    st.write(f"**Name:** {name}")
-                    st.write(f"**IUPAC:** {p.get('IUPACName')}")
-                    st.write(f"**Formula:** {p.get('MolecularFormula')}")
-                    st.write(f"**Weight:** {p.get('MolecularWeight')}")
-                    st.write(f"**SMILES:** {p.get('CanonicalSMILES')}")
-                    st.write(f"**XLogP:** {p.get('XLogP')}")
-                    st.write(f"**Donors:** {p.get('HydrogenBondDonorCount')} | **Acceptors:** {p.get('HydrogenBondAcceptorCount')} | **Rotatable:** {p.get('RotatableBondCount')}")
-                    # REAL Lipinski
-                    mw = float(p.get('MolecularWeight', 9999))
-                    d = int(p.get('HydrogenBondDonorCount', 99))
-                    a = int(p.get('HydrogenBondAcceptorCount', 99))
-                    lp = p.get('XLogP')
-                    v = 0
-                    if mw > 500: v+=1
-                    if d > 5: v+=1
-                    if a > 10: v+=1
-                    if lp is not None and float(lp) > 5: v+=1
-                    st.info(f"REAL LIPINSKI (calculated): {'PASS' if v<=1 else 'FAIL'} - Violations {v}/4")
-                    st.caption("Source: https://pubchem.ncbi.nlm.nih.gov")
-                except Exception as e:
-                    st.error(f"OFFLINE / NOT FOUND. Cannot reach PubChem.\nError: {e}\nBIO will NOT invent fake number.")
+@st.cache_data(ttl=3600)
+def papers(q):
+    return get_json(f"https://www.ebi.ac.uk/europepmc/webservices/rest/search?query={urllib.parse.quote(q)}&format=json&pageSize=10")["resultList"]["result"]
 
-# ===== 2. REAL PROTEIN =====
-elif menu.startswith("2."):
-    st.header("2. Real Protein")
-    name = st.text_input("Protein / Gene:", "TP53")
-    if st.button("FETCH REAL PROTEIN"):
-        with st.spinner(f"Fetching REAL {name} from UniProt..."):
-            try:
-                q = urllib.parse.quote(name)
-                data = fetch_json(f"https://rest.uniprot.org/uniprotkb/search?query={q}&format=json&size=1")
-                if not data.get("results"):
-                    st.warning("Not found in UniProt. Try TP53, Insulin, EGFR")
-                else:
-                    r = data["results"][0]
-                    seq = r.get("sequence",{}).get("value","")
-                    st.success("REAL RESULT - UniProt")
-                    st.write(f"**Accession:** {r.get('primaryAccession')}")
-                    st.write(f"**Gene:** {r.get('genes',[{}])[0].get('geneName',{}).get('value','')}")
-                    st.write(f"**Organism:** {r.get('organism',{}).get('scientificName','')}")
-                    st.write(f"**Length:** {len(seq)} aa")
-                    st.write(f"**Sequence (first 100):** {seq[:100]}")
-                    st.caption("Source: https://rest.uniprot.org")
-                    st.info("Docking, pocket, H-bonds NOT shown - no Vina engine in web yet. BIO will NOT invent them.")
-            except Exception as e:
-                st.error(f"OFFLINE. Cannot reach UniProt. Error: {e}")
+CODON={"TTT":"F","TTC":"F","TTA":"L","TTG":"L","CTT":"L","CTC":"L","CTA":"L","CTG":"L","ATT":"I","ATC":"I","ATA":"I","ATG":"M","GTT":"V","GTC":"V","GTA":"V","GTG":"V","TCT":"S","TCC":"S","TCA":"S","TCG":"S","CCT":"P","CCC":"P","CCA":"P","CCG":"P","ACT":"T","ACC":"T","ACA":"T","ACG":"T","GCT":"A","GCC":"A","GCA":"A","GCG":"A","TAT":"Y","TAC":"Y","TAA":"*","TAG":"*","CAT":"H","CAC":"H","CAA":"Q","CAG":"Q","AAT":"N","AAC":"N","AAA":"K","AAG":"K","GAT":"D","GAC":"D","GAA":"E","GAG":"E","TGT":"C","TGC":"C","TGA":"*","TGG":"W","CGT":"R","CGC":"R","CGA":"R","CGG":"R","AGT":"S","AGC":"S","AGA":"R","AGG":"R","GGT":"G","GGC":"G","GGA":"G","GGG":"G"}
+def translate(dna): return "".join(CODON.get(dna[i:i+3],"X") for i in range(0,len(dna)-2,3))
 
-# ===== 3. REAL PUBMED =====
-elif menu.startswith("3."):
-    st.header("3. Real PubMed")
-    q_in = st.text_input("Search PubMed:", "curcumin p53")
-    if st.button("SEARCH REAL PUBMED"):
-        with st.spinner("Searching REAL PubMed..."):
-            try:
-                q = urllib.parse.quote(q_in)
-                s = fetch_json(f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term={q}&retmax=5&retmode=json")
-                ids = s["esearchresult"]["idlist"]
-                if not ids:
-                    st.warning("No real PubMed results.")
-                else:
-                    d = fetch_json(f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&id={','.join(ids)}&retmode=json")
-                    for pid in ids:
-                        info = d["result"][pid]
-                        st.success(f"REAL PUBMED - ID {pid}")
-                        st.write(f"**Title:** {info.get('title')}")
-                        st.write(f"**Journal:** {info.get('fulljournalname')} | **Date:** {info.get('pubdate')}")
-                        st.write(f"Link: https://pubmed.ncbi.nlm.nih.gov/{pid}/")
-            except Exception as e:
-                st.error(f"OFFLINE - Cannot reach PubMed. Error: {e}\nBIO will NOT show fake local papers as search results.")
+PLANTS=[{"Plant":"Vernonia amygdalina (Bitter leaf)","Compound":"Vernodalin"},{"Plant":"Azadirachta indica (Neem)","Compound":"Azadirachtin"},{"Plant":"Artemisia annua","Compound":"Artemisinin"},{"Plant":"Curcuma longa (Turmeric)","Compound":"Curcumin"},{"Plant":"Garcinia kola (Bitter kola)","Compound":"Kolaviron"},{"Plant":"Moringa oleifera","Compound":"Quercetin"}]
 
-# ===== 4. REAL DOCKING =====
-elif menu.startswith("4."):
-    st.header("4. Real Docking (Vina)")
-    st.write("Vina runs offline on installer. On web, Vina needs server setup.")
-    if st.button("CHECK VINA + RUN REAL DOCKING"):
-        vina = "vina.exe" if os.path.exists("vina.exe") else "vina"
+menu=st.sidebar.radio("Menu",["Dashboard","Compound","Protein","Bioinformatics","Research Papers","African Plants","Data Analysis","Library","Health"])
+
+if menu=="Dashboard":
+    st.header("Welcome My King 👑")
+    st.write("BIO na real research tool: compound, protein, DNA, papers, data. African priority, global standard.")
+    a,b,c=st.columns(3); a.metric("Saved",len(st.session_state.lib)); b.metric("Sources","PubChem/UniProt/EuropePMC"); c.metric("Version","Fresh 1.0")
+
+elif menu=="Compound":
+    st.header("🔬 Compound - PubChem Real Data")
+    name=st.text_input("Name",st.selectbox("Example",["Quercetin","Emodin","Curcumin","Artemisinin","Caffeine","Aspirin"]))
+    if st.button("Search",type="primary"):
         try:
-            r = subprocess.run([vina, "--help"], capture_output=True, text=True, timeout=10)
-            st.success("Vina found. REAL Docking ready.")
-            st.write("To run real docking you need: protein.pdbqt + ligand.pdbqt + center x,y,z")
-            if os.path.exists("protein.pdbqt") and os.path.exists("ligand.pdbqt"):
-                st.info("Found protein.pdbqt + ligand.pdbqt - Running REAL Vina...")
-                res = subprocess.run([vina, "--receptor","protein.pdbqt","--ligand","ligand.pdbqt","--center_x","10","--center_y","10","--center_z","10","--size_x","20","--size_y","20","--size_z","20","--out","docked.pdbqt"], capture_output=True, text=True, timeout=300)
-                st.code(res.stdout + res.stderr)
-                st.caption("This score is REAL, from 3D shape. Different compounds MUST give different scores.")
-            else:
-                st.warning("No protein.pdbqt / ligand.pdbqt found. Upload them for installer version.")
-        except:
-            st.error("VINA NOT FOUND - Docking NOT available.\nDownload Vina from: https://vina.scripps.edu\nBIO will NOT show fake -8.2.")
+            p,cid=pubchem(name); st.success(f"{name} | CID {cid}")
+            x,y=st.columns(2); x.image(f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/{cid}/PNG")
+            with y:
+                for k,v in p.items(): st.write(f"**{k}:** {v}")
+            mw=float(p["MolecularWeight"]); logp=float(p.get("XLogP") or 0)
+            lip=sum([mw<=500,logp<=5,p["HBondDonorCount"]<=5,p["HBondAcceptorCount"]<=10])
+            st.info(f"Lipinski {lip}/4 | ADMET Prediction: LogP {logp} = {'Good absorption likely' if 0<=logp<=5 else 'Check solubility'} | TPSA {p.get('TPSA')} = {'Good permeability likely' if float(p.get('TPSA',999))<140 else 'Low permeability likely'}")
+            st.session_state.lib.append({"name":name,"cid":cid,"formula":p.get("MolecularFormula"),"mw":mw,"logp":logp})
+        except Exception as e: st.error(f"Error: {e}. Check spelling.")
 
-# ===== 5. DNA / PROTEIN =====
-elif menu.startswith("5."):
-    st.header("5. DNA / Protein Calculator (Real, Offline)")
-    CODON = {'TTT':'F','TTC':'F','TTA':'L','TTG':'L','CTT':'L','CTC':'L','CTA':'L','CTG':'L','ATT':'I','ATC':'I','ATA':'I','ATG':'M','GTT':'V','GTC':'V','GTA':'V','GTG':'V','TCT':'S','TCC':'S','TCA':'S','TCG':'S','CCT':'P','CCC':'P','CCA':'P','CCG':'P','ACT':'T','ACC':'T','ACA':'T','ACG':'T','GCT':'A','GCC':'A','GCA':'A','GCG':'A','TAT':'Y','TAC':'Y','TAA':'*','TAG':'*','CAT':'H','CAC':'H','CAA':'Q','CAG':'Q','AAT':'N','AAC':'N','AAA':'K','AAG':'K','GAT':'D','GAC':'D','GAA':'E','GAG':'E','TGT':'C','TGC':'C','TGA':'*','TGG':'W','CGT':'R','CGC':'R','CGA':'R','CGG':'R','AGT':'S','AGC':'S','AGA':'R','AGG':'R','GGT':'G','GGC':'G','GGA':'G','GGG':'G'}
-    AA_WEIGHT = {'A':89.09,'R':174.20,'N':132.12,'D':133.10,'C':121.16,'Q':146.15,'E':147.13,'G':75.07,'H':155.16,'I':131.17,'L':131.17,'K':146.19,'M':149.21,'F':165.19,'P':115.13,'S':105.09,'T':119.12,'W':204.23,'Y':181.19,'V':117.15,'*':0}
-    seq = st.text_area("Paste DNA (ATCG) or Protein:", "ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG")
-    if st.button("CALCULATE REAL"):
-        seq = seq.strip().upper().replace(" ","").replace("\n","")
-        if set(seq) <= set("ATCG"):
-            gc = (seq.count("G")+seq.count("C"))/len(seq)*100 if len(seq)>0 else 0
-            st.success(f"REAL DNA: Length {len(seq)} | GC {gc:.2f}% | AT {100-gc:.2f}%")
-            prot = "".join([CODON.get(seq[i:i+3], "?") for i in range(0, len(seq)-2, 3)])
-            st.write(f"**REAL Translation:** {prot}")
-        else:
-            counts = Counter(seq)
-            mw = sum(AA_WEIGHT.get(aa,0) for aa in seq) - (len(seq)-1)*18.015 if len(seq)>1 else 0
-            st.success(f"REAL PROTEIN: Length {len(seq)} aa | Weight {mw:.2f} Da")
-            st.write(f"Composition: {dict(counts)}")
-
-# ===== 6. YOUR DATA =====
-elif menu.startswith("6."):
-    st.header("6. Your Data -> Real Graph")
-    st.write("Upload YOUR CSV. BIO will calculate YOUR mean, SD, graph. No demo.")
-    st.caption("Example CSV: Compound,Score / Curcumin,7.4 / Quercetin,8.1")
-    file = st.file_uploader("Upload CSV", type=["csv"])
-    if file:
+elif menu=="Protein":
+    st.header("🧫 Protein - UniProt")
+    q=st.text_input("Search","Insulin human")
+    if st.button("Search",type="primary"):
         try:
-            content = file.read().decode()
-            reader = csv.DictReader(io.StringIO(content))
-            cols = reader.fieldnames
-            rows = list(reader)
-            st.write(f"Columns: {cols} | Rows: {len(rows)}")
-            for c in cols:
-                vals = []
-                for r in rows:
-                    try: vals.append(float(r[c]))
-                    except: pass
-                if len(vals)>=2:
-                    mean = sum(vals)/len(vals)
-                    sd = math.sqrt(sum((x-mean)**2 for x in vals)/len(vals))
-                    st.success(f"REAL STATS - {c}: Count {len(vals)} | Mean {mean:.3f} | Min {min(vals):.3f} | Max {max(vals):.3f} | SD {sd:.3f}")
-                    st.bar_chart(vals)
-                    st.caption(f"Graph above is YOUR data for {c}, not demo chart.")
-        except Exception as e:
-            st.error(f"Error: {e}")
+            for r in uniprot(q):
+                acc=r["primaryAccession"]; st.subheader(f"{acc} {r.get('uniProtkbId','')}")
+                st.write(r.get("organism",{}).get("scientificName"),"Length",r.get("sequence",{}).get("length"))
+                st.markdown(f"[UniProt](https://www.uniprot.org/uniprotkb/{acc}) | [AlphaFold 3D](https://alphafold.ebi.ac.uk/entry/{acc})")
+                with st.expander("Sequence"): st.code(r.get("sequence",{}).get("value",""))
+        except Exception as e: st.error(e)
 
-# ===== 7. HONEST =====
+elif menu=="Bioinformatics":
+    st.header("🧬 DNA Analysis + Translation")
+    raw=st.text_area("DNA Sequence","ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG")
+    dna=re.sub(r">.*\n|[^ATGCatgc]","",raw).upper()
+    if st.button("Analyze",type="primary") and dna:
+        st.write("Length",len(dna),"GC%",round((dna.count("G")+dna.count("C"))/len(dna)*100,2))
+        st.write("mRNA"); st.code(dna.replace("T","U"))
+        st.write("Protein Translation"); st.code(translate(dna))
+        st.write("Reverse Complement"); st.code(dna.translate(str.maketrans("ATGC","TACG"))[::-1])
+
+elif menu=="Research Papers":
+    st.header("📚 Europe PMC / PubMed")
+    q=st.text_input("Topic","Malaria Nigeria artemisinin")
+    if st.button("Search",type="primary"):
+        try:
+            for r in papers(q):
+                st.subheader(r.get("title","")); st.write(r.get("authorString",""),r.get("pubYear",""))
+                if r.get("doi"): st.write("https://doi.org/"+r["doi"])
+        except Exception as e: st.error(e)
+
+elif menu=="African Plants":
+    st.header("🌿 African Medicinal Plants")
+    st.table(pd.DataFrame(PLANTS)); st.info("Copy compound name go Compound menu search am real for PubChem.")
+
+elif menu=="Data Analysis":
+    st.header("📊 Advanced Data Analysis")
+    f=st.file_uploader("CSV/Excel",type=["csv","xlsx"])
+    if f:
+        df=pd.read_csv(f) if f.name.endswith("csv") else pd.read_excel(f)
+        st.dataframe(df); st.write(df.describe(include="all"))
+        num=df.select_dtypes(include="number")
+        if len(num.columns)>=2:
+            st.write("Correlation"); st.dataframe(num.corr()); st.line_chart(num)
+            # PCA with numpy
+            X=(num-num.mean())/num.std().replace(0,1); X=X.dropna()
+            if len(X)>2:
+                u,s,vt=np.linalg.svd(X,full_matrices=False)
+                st.write("PCA Variance %",np.round(s**2/np.sum(s**2)*100,2))
+                st.scatter_chart(pd.DataFrame({"PC1":u[:,0]*s[0],"PC2":u[:,1]*s[1]}))
+    txt=st.text_input("Or numbers","10,12,11,13,20,22")
+    if st.button("Quick Stats"):
+        st.write(pd.Series([float(x) for x in txt.split(",")]).describe())
+
+elif menu=="Library":
+    st.header("📁 Library")
+    if st.session_state.lib:
+        df=pd.DataFrame(st.session_state.lib); st.dataframe(df)
+        st.download_button("Download Report CSV",df.to_csv(index=False),"BIO_Report.csv")
+    else: st.info("Empty")
+
 else:
-    st.header("What Is NOT Here (Honest)")
-    st.write("""
-    **NOT HERE because it was fake before:**
-    - Fake Docking -8.2
-    - Fake ADMET 88%
-    - Fake MD RMSD 1.8A
-    - Fake H-bonds / Pocket
-    - Fake Toxicity / Vaccine
-    - Fake Doctor Network
+    st.header("❤️ Health Education")
+    st.warning("No diagnosis, no prescription. Emergency = hospital.")
+    t=st.selectbox("Topic",["Malaria","Lassa Fever","Diabetes","Hypertension"])
+    st.write({"Malaria":"Test before treatment, use net.","Lassa Fever":"Avoid rat contamination, go hospital early.","Diabetes":"Check sugar, exercise, see doctor.","Hypertension":"Check BP, reduce salt."}[t])
 
-    **WILL BE ADDED ONLY WHEN REAL:**
-    - Docking: When Vina is installed (Tab 4)
-    - ADMET: When RDKit model is installed
-    - Toxicity: When ProTox model is used
-
-    This app is for research + education. Lab validation still required.
-    """)
-
-st.sidebar.markdown("---")
-st.sidebar.write("**BIO REAL ONE**\nAbuja, Nigeria\nGitHub: github.com/miracleBIOTECH/BIO")
 
 
 
