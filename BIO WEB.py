@@ -66,7 +66,122 @@ def ask_bio(q,lang):
     if "admet" in q: return "ADMET: Absorption, Distribution, Metabolism, Excretion, Toxicity."
     if "who" in q and "you" in q: return "Na BIO, Bio Intelligent Oracle. Built in Nigeria, for the World."
     return None
-def topic_of(q): return re.sub(r"watin be|wetin be|watin|wetin|explain|what is|tell me about
+def topic_of(q): return re.sub(r"watin be|wetin be|watin|wetin|explain|what is|tell me about|menene|kini|gini bu|\?","",q.lower()).strip()
+QUIZ1=[("Wetin cause malaria?",["Bacteria","Plasmodium parasite","Virus","Fungus"],"Plasmodium parasite"),("DNA A dey pair with?",["G","C","T","A"],"T"),("Quercetin dey inside?",["Moringa","Rice","Yam","Maize"],"Moringa"),("Cholera danger pass?",["Dehydration","Hair loss","Blindness","Cough"],"Dehydration"),("Insulin dey control?",["Blood sugar","Blood pressure","Temperature","Breathing"],"Blood sugar")]
+QUIZ2=[("ADMET A stand for?",["Absorption","Antibody","Atom","Amino acid"],"Absorption"),("Curcumin dey inside?",["Turmeric","Garlic","Neem","Zobo"],"Turmeric"),("Dogonyaro scientific name?",["Azadirachta indica","Moringa oleifera","Curcuma longa","Allium sativum"],"Azadirachta indica"),("Human insulin UniProt ID?",["P01308","P68871","Q9Y6K9","P04637"],"P01308"),("Artemisinin dey treat?",["Malaria","Cholera","Typhoid","Diabetes"],"Malaria")]
+CODON={"TTT":"F","TTC":"F","TTA":"L","TTG":"L","CTT":"L","CTC":"L","CTA":"L","CTG":"L","ATT":"I","ATC":"I","ATA":"I","ATG":"M","GTT":"V","GTC":"V","GTA":"V","GTG":"V","TCT":"S","TCC":"S","TCA":"S","TCG":"S","CCT":"P","CCC":"P","CCA":"P","CCG":"P","ACT":"T","ACC":"T","ACA":"T","ACG":"T","GCT":"A","GCC":"A","GCA":"A","GCG":"A","TAT":"Y","TAC":"Y","TAA":"*","TAG":"*","CAT":"H","CAC":"H","CAA":"Q","CAG":"Q","AAT":"N","AAC":"N","AAA":"K","AAG":"K","GAT":"D","GAC":"D","GAA":"E","GAG":"E","TGT":"C","TGC":"C","TGA":"*","TGG":"W","CGT":"R","CGC":"R","CGA":"R","CGG":"R","AGT":"S","AGC":"S","AGA":"R","AGG":"R","GGT":"G","GGC":"G","GGA":"G","GGG":"G"}
+PLANTS=[["Vernonia amygdalina","Bitter leaf","Vernodalin"],["Azadirachta indica","Neem / Dogonyaro","Azadirachtin"],["Artemisia annua","Sweet wormwood","Artemisinin"],["Curcuma longa","Turmeric","Curcumin"],["Moringa oleifera","Moringa / Zogale","Quercetin"],["Zingiber officinale","Ginger","Gingerol"],["Allium sativum","Garlic","Allicin"],["Ocimum gratissimum","Scent leaf","Eugenol"],["Mangifera indica","Mango","Mangiferin"],["Psidium guajava","Guava","Quercetin"],["Carica papaya","Pawpaw","Carpaine"],["Anacardium occidentale","Cashew","Anacardic acid"],["Citrus sinensis","Orange","Hesperidin"],["Hibiscus sabdariffa","Zobo","Cyanidin"],["Parkia biglobosa","Locust bean","Catechin"],["Tamarindus indica","Tsamiya","Tartaric acid"],["Adansonia digitata","Baobab","Ascorbic acid"],["Khaya senegalensis","Mahogany","Limonin"],["Newbouldia laevis","Boundary tree","Lapachol"],["Gongronema latifolium","Utazi","Lupeol"]]
+WORDS=[["Malaria","Zazzabin cizon sauro","Iba","Iba"],["Fever","Zazzabi","Iba","Ahu oku"],["Blood","Jini","Eje","Obara"],["Hospital","Asibiti","Ile iwosan","Ulo ogwu"],["Medicine","Magani","Oogun","Ogwu"],["Pain","Ciwo","Irora","Mgbu"],["Water","Ruwa","Omi","Mmiri"],["Doctor","Likita","Dokita","Dokita"],["Headache","Ciwon kai","Efori","Isi owuwa"],["Pregnancy","Ciki","Oyun","Ime"]]
+DISEASES={"Malaria":("malaria Nigeria Plasmodium","Artemisinin"),"Diabetes":("diabetes Nigeria","Metformin"),"Cancer":("cancer Nigeria natural compound","Curcumin"),"Lassa Fever":("Lassa fever Nigeria","Ribavirin"),"Hypertension":("hypertension Nigeria","Amlodipine"),"Sickle Cell":("sickle cell Nigeria","Hydroxyurea"),"Cholera":("cholera Nigeria","ORS")}
+menu=st.sidebar.selectbox("Menu",["Dashboard","Ask BIO","Quiz","Flashcards","Compound","Compare","Disease","Protein","DNA","Papers","African Plants","Languages","Data","Library","Health"])
+if menu=="Dashboard":
+    st.header("Welcome My King")
+    a,b,c=st.columns(3); a.metric("Saved",len(st.session_state.lib)); b.metric("History",len(st.session_state.history)); c.metric("Version","2.8")
+    st.info("Sources: PubChem, UniProt, Europe PMC")
+    for h in st.session_state.history[-5:]: st.write("- "+h)
+elif menu=="Ask BIO":
+    st.header("Ask BIO - Smart"); lang=st.selectbox("Language",["Pidgin","Hausa","English","Yoruba","Igbo"])
+    q=st.text_input("Your question","kini malaria")
+    if st.button("Ask"):
+        st.session_state.history.append(f"Ask ({lang}): "+q); ans=ask_bio(q,lang); topic=topic_of(q)
+        if ans:
+            st.success(ans); st.write("Nigeria papers for:",topic)
+            if show_papers(topic+" Nigeria")==0: show_papers(topic)
+        else:
+            try: show_compound(topic.title())
+            except Exception:
+                if show_papers(topic+" Nigeria")==0: show_papers(topic)
+    if st.session_state.history: st.download_button("Download History","\n".join(st.session_state.history),"BIO_History.txt")
+elif menu=="Quiz":
+    st.header("BIO Quiz"); name=st.text_input("Your name","My King"); level=st.selectbox("Level",["Level 1","Level 2"])
+    QUIZ=QUIZ1 if level=="Level 1" else QUIZ2
+    with st.form("quiz"):
+        picks=[st.radio(f"{i+1}. {q}",opts,key=f"{level}{i}") for i,(q,opts,ans) in enumerate(QUIZ)]
+        done=st.form_submit_button("Submit Quiz")
+    if done:
+        score=sum(1 for pick,(q,opts,ans) in zip(picks,QUIZ) if pick==ans)
+        st.success(f"{name} Score: {score}/5 = {score*2}/10 ({level})")
+        for pick,(q,opts,ans) in zip(picks,QUIZ): st.write(("Correct: " if pick==ans else "Wrong: ")+q+" Answer: "+ans)
+        if score==5: st.balloons()
+        cert=f"BIO QUIZ CERTIFICATE\n\n{name} scored {score}/5 = {score*2}/10 in BIO {level}\n\nBio Intelligent Oracle\nBuilt in Nigeria, for the World"
+        st.code(cert); st.download_button("Download Certificate",cert,"BIO_Certificate.txt")
+elif menu=="Flashcards":
+    st.header("Flashcards - African Plants")
+    i=st.session_state.card % len(PLANTS); sci,common,comp=PLANTS[i]
+    st.info(f"Card {i+1}/20"); st.subheader(common); st.write("Wetin be scientific name + compound? Guess for mind first.")
+    if st.button("Show Answer"): st.session_state.show=True
+    if st.session_state.show:
+        st.success(f"{common} = {sci}"); st.write("Compound:",comp)
+        if "Dogonyaro" in common: st.write("Memory: Aza man, dogonyaro bitter like aza.")
+    a,b=st.columns(2)
+    with a:
+        if st.button("Next Card"): st.session_state.card+=1; st.session_state.show=False; st.rerun()
+    with b:
+        if st.button("Shuffle"): st.session_state.card=random.randint(0,19); st.session_state.show=False; st.rerun()
+elif menu=="Compound":
+    st.header("Compound Search"); name=st.text_input("Compound name","Quercetin")
+    if st.button("Search"):
+        try: show_compound(name)
+        except Exception as e: st.error(str(e))
+elif menu=="Compare":
+    st.header("Compare Compounds"); a=st.text_input("Compound A","Quercetin"); b=st.text_input("Compound B","Curcumin")
+    if st.button("Compare"):
+        try:
+            rows=[]
+            for n in [a,b]:
+                p,cid=pubchem(n); rows.append({"Name":n,"CID":cid,"Formula":p.get("MolecularFormula"),"MW":float(p["MolecularWeight"]),"LogP":float(p.get("XLogP") or 0),"TPSA":float(p.get("TPSA") or 0),"ADMET":admet(p)})
+            df=pd.DataFrame(rows); st.dataframe(df); x,y=st.columns(2)
+            with x: st.bar_chart(df.set_index("Name")["ADMET"])
+            with y: st.bar_chart(df.set_index("Name")["MW"])
+            st.success("Tie! Both ADMET "+str(df.ADMET[0])+"/100" if df.ADMET[0]==df.ADMET[1] else "Higher ADMET: "+df.loc[df.ADMET.idxmax(),"Name"])
+        except Exception as e: st.error(str(e))
+elif menu=="Disease":
+    st.header("Disease Research"); d=st.selectbox("Disease",list(DISEASES.keys())); q,drug=DISEASES[d]
+    st.info("Related compound: "+drug)
+    if st.button("Search Papers"): show_papers(q)
+elif menu=="Protein":
+    st.header("Protein Search"); q=st.text_input("Protein","Insulin human")
+    if st.button("Search"):
+        url=f"https://rest.uniprot.org/uniprotkb/search?query={urllib.parse.quote(q)}&size=5&format=json&fields=accession,id,organism_name,length,sequence"
+        for r in get_json(url)["results"]:
+            acc=r["primaryAccession"]; st.subheader(acc+" "+r.get("uniProtkbId",""))
+            st.write(r.get("organism",{}).get("scientificName"),"Length",r.get("sequence",{}).get("length"))
+            st.write("https://www.uniprot.org/uniprotkb/"+acc); st.code(r.get("sequence",{}).get("value",""))
+elif menu=="DNA":
+    st.header("DNA Analysis"); raw=st.text_area("DNA sequence","ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG"); dna=re.sub(r"[^ATGCatgc]","",raw).upper()
+    if st.button("Analyze") and dna:
+        st.write("Length:",len(dna),"GC:",round((dna.count("G")+dna.count("C"))/len(dna)*100,2))
+        st.code(dna.replace("T","U")); st.code("".join(CODON.get(dna[i:i+3],"X") for i in range(0,len(dna)-2,3)))
+        st.code(dna.translate(str.maketrans("ATGC","TACG"))[::-1])
+elif menu=="Papers":
+    st.header("Research Papers"); q=st.text_input("Topic","malaria Nigeria artemisinin")
+    if st.button("Search"): show_papers(q)
+elif menu=="African Plants":
+    st.header("African Medicinal Plants - 20"); df=pd.DataFrame(PLANTS,columns=["Plant","Common Name","Compound"]); st.dataframe(df)
+    plant=st.selectbox("Select plant",df["Plant"].tolist()); comp=df[df["Plant"]==plant]["Compound"].iloc[0]; st.write("Compound:",comp)
+    if st.button("Search Compound Live"):
+        try: show_compound(comp)
+        except Exception: st.error("No result for "+comp)
+elif menu=="Languages":
+    st.header("Nigerian Health Languages"); st.dataframe(pd.DataFrame(WORDS,columns=["English","Hausa","Yoruba","Igbo"]))
+elif menu=="Data":
+    st.header("Data Analysis"); f=st.file_uploader("Upload CSV or Excel",type=["csv","xlsx"])
+    if f:
+        df=pd.read_csv(f) if f.name.endswith("csv") else pd.read_excel(f); st.dataframe(df); st.write(df.describe(include="all"))
+        num=df.select_dtypes(include="number")
+        if len(num.columns)>=2: st.dataframe(num.corr()); st.line_chart(num)
+    txt=st.text_input("Numbers","10,12,11,13,20,22")
+    if st.button("Quick Stats"): st.write(pd.Series([float(x) for x in txt.split(",")]).describe())
+elif menu=="Library":
+    st.header("Library")
+    if st.session_state.lib:
+        df=pd.DataFrame(st.session_state.lib); st.dataframe(df); st.download_button("Download CSV",df.to_csv(index=False),"BIO_Report.csv")
+    else: st.info("Empty")
+else:
+    st.header("Health Education"); st.warning("No diagnosis, no prescription.")
+    t=st.selectbox("Topic",["Malaria","Lassa Fever","Diabetes","Hypertension","Cholera"])
+    st.write({"Malaria":"Test before treatment, use net.","Lassa Fever":"Go hospital early.","Diabetes":"Check sugar, see doctor.","Hypertension":"Check BP, reduce salt.","Cholera":"ORS, clean water, hospital."}[t])
+
 
 
 
