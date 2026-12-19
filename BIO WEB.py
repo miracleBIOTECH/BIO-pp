@@ -7,8 +7,9 @@ if "lib" not in st.session_state: st.session_state.lib=[]
 if "history" not in st.session_state: st.session_state.history=[]
 if "card" not in st.session_state: st.session_state.card=1
 if "show" not in st.session_state: st.session_state.show=False
+if "feedback" not in st.session_state: st.session_state.feedback=[]
 def get_json(url):
-    req=urllib.request.Request(url,headers={"User-Agent":"BIO/3.0"})
+    req=urllib.request.Request(url,headers={"User-Agent":"BIO/3.1"})
     with urllib.request.urlopen(req,timeout=25) as r: return json.loads(r.read().decode())
 def clean(t):
     t=html.unescape(html.unescape(t or ""))
@@ -74,41 +75,47 @@ CODON={"TTT":"F","TTC":"F","TTA":"L","TTG":"L","CTT":"L","CTC":"L","CTA":"L","CT
 PLANTS=[["Vernonia amygdalina","Bitter leaf","Vernodalin"],["Azadirachta indica","Neem / Dogonyaro","Azadirachtin"],["Artemisia annua","Sweet wormwood","Artemisinin"],["Curcuma longa","Turmeric","Curcumin"],["Moringa oleifera","Moringa / Zogale","Quercetin"],["Zingiber officinale","Ginger","Gingerol"],["Allium sativum","Garlic","Allicin"],["Ocimum gratissimum","Scent leaf","Eugenol"],["Mangifera indica","Mango","Mangiferin"],["Psidium guajava","Guava","Quercetin"],["Carica papaya","Pawpaw","Carpaine"],["Anacardium occidentale","Cashew","Anacardic acid"],["Citrus sinensis","Orange","Hesperidin"],["Hibiscus sabdariffa","Zobo","Cyanidin"],["Parkia biglobosa","Locust bean","Catechin"],["Tamarindus indica","Tsamiya","Tartaric acid"],["Adansonia digitata","Baobab","Ascorbic acid"],["Khaya senegalensis","Mahogany","Limonin"],["Newbouldia laevis","Boundary tree","Lapachol"],["Gongronema latifolium","Utazi","Lupeol"]]
 WORDS=[["Malaria","Zazzabin cizon sauro","Iba","Iba"],["Fever","Zazzabi","Iba","Ahu oku"],["Blood","Jini","Eje","Obara"],["Hospital","Asibiti","Ile iwosan","Ulo ogwu"],["Medicine","Magani","Oogun","Ogwu"],["Pain","Ciwo","Irora","Mgbu"],["Water","Ruwa","Omi","Mmiri"],["Doctor","Likita","Dokita","Dokita"],["Headache","Ciwon kai","Efori","Isi owuwa"],["Pregnancy","Ciki","Oyun","Ime"]]
 DISEASES={"Malaria":("malaria Nigeria Plasmodium","Artemisinin"),"Diabetes":("diabetes Nigeria","Metformin"),"Cancer":("cancer Nigeria natural compound","Curcumin"),"Lassa Fever":("Lassa fever Nigeria","Ribavirin"),"Hypertension":("hypertension Nigeria","Amlodipine"),"Sickle Cell":("sickle cell Nigeria","Hydroxyurea"),"Cholera":("cholera Nigeria","ORS")}
-menu=st.sidebar.selectbox("Menu",["Dashboard","About BIO","Share BIO","Ask BIO","Quiz","Flashcards","Compound","Compare","Disease","Protein","DNA","Papers","African Plants","Languages","Data","Library","Health"])
+menu=st.sidebar.selectbox("Menu",["Dashboard","About BIO","Share BIO","Feedback","Ask BIO","Quiz","Flashcards","Compound","Compare","Disease","Protein","DNA","Papers","African Plants","Languages","Data","Library","Health"])
 if menu=="Dashboard":
     st.header("Welcome My King")
-    a,b,c=st.columns(3); a.metric("Saved",len(st.session_state.lib)); b.metric("History",len(st.session_state.history)); c.metric("Version","3.0")
-    st.success("BIO v3.0 Launch. Built in Nigeria, for the World.")
+    a,b,c=st.columns(3); a.metric("Saved",len(st.session_state.lib)); b.metric("History",len(st.session_state.history)); c.metric("Version","3.1")
+    st.success("BIO v3.1. https://miracle-bio-app.streamlit.app/")
     st.info("Sources: PubChem, UniProt, Europe PMC")
     for h in st.session_state.history[-5:]: st.write("- "+h)
 elif menu=="About BIO":
-    st.header("About BIO")
-    st.success("BIO - Bio Intelligent Oracle. Unveiling the Mystery of Life. Built in Nigeria, for the World.")
-    for x in ["Ask BIO: Pidgin, Hausa, English, Yoruba, Igbo","Quiz Level 1-3 + Certificate","Flashcards: 20 African plants","Compound + ADMET (PubChem)","Compare compounds","Protein (UniProt)","DNA analysis","Papers (Europe PMC)","Disease, Data, Library"]:
+    st.header("About BIO"); st.success("BIO - Bio Intelligent Oracle. Built in Nigeria, for the World.")
+    for x in ["Ask BIO: Pidgin, Hausa, English, Yoruba, Igbo","Quiz Level 1-3 + Certificate","Flashcards: 20 African plants","Compound + ADMET (PubChem)","Compare, Protein, DNA, Papers","Disease, Data, Library, Feedback"]:
         st.write("- "+x)
-    st.warning("No diagnosis, no prescription. ADMET na prediction only.")
-    st.download_button("Download About BIO","BIO - Bio Intelligent Oracle\nBuilt in Nigeria, for the World","About_BIO.txt")
+    st.warning("No diagnosis, no prescription.")
 elif menu=="Share BIO":
-    st.header("Share BIO v3.0")
-    link=st.text_input("Paste your BIO app link here","https://share.streamlit.io/")
-    msg=f"I don build BIO - Bio Intelligent Oracle v3.0\nNigerian bioinformatics app: Ask for Pidgin/Hausa/Yoruba/Igbo, Quiz, Flashcards, Compound ADMET, Protein, DNA, Papers.\nBuilt in Nigeria, for the World.\nTry am: {link}"
-    st.code(msg)
-    st.write("WhatsApp share link:")
-    st.write("https://wa.me/?text="+urllib.parse.quote(msg))
+    st.header("Share BIO v3.1")
+    link="https://miracle-bio-app.streamlit.app/"
+    msg=f"I don build BIO - Bio Intelligent Oracle v3.1\nNigerian bioinformatics app: Ask for Pidgin/Hausa/Yoruba/Igbo, Quiz, Flashcards, Compound ADMET, Protein, DNA, Papers.\nBuilt in Nigeria, for the World.\nTry am: {link}"
+    st.code(msg); st.write("https://wa.me/?text="+urllib.parse.quote(msg))
     st.download_button("Download Share Text",msg,"Share_BIO.txt")
+elif menu=="Feedback":
+    st.header("Feedback - Wetin you think?")
+    name=st.text_input("Your name","My King"); rating=st.slider("Rate BIO",1,5,5)
+    best=st.selectbox("Best feature",["Ask BIO","Quiz","Flashcards","Compound","Compare","Protein","DNA","Papers","African Plants"])
+    comment=st.text_area("Your comment","BIO dey sweet!")
+    if st.button("Submit Feedback"):
+        st.session_state.feedback.append({"name":name,"rating":rating,"best":best,"comment":comment})
+        st.success(f"Thank you {name}! Rating {rating}/5, Best: {best}"); st.balloons()
+    if st.session_state.feedback:
+        df=pd.DataFrame(st.session_state.feedback); st.dataframe(df)
+        st.download_button("Download Feedback CSV",df.to_csv(index=False),"BIO_Feedback.csv")
 elif menu=="Ask BIO":
     st.header("Ask BIO - Smart"); lang=st.selectbox("Language",["Pidgin","Hausa","English","Yoruba","Igbo"])
     q=st.text_input("Your question","kini malaria")
     if st.button("Ask"):
         st.session_state.history.append(f"Ask ({lang}): "+q); ans=ask_bio(q,lang); topic=topic_of(q)
         if ans:
-            st.success(ans); st.write("Nigeria papers for:",topic)
+            st.success(ans)
             if show_papers(topic+" Nigeria")==0: show_papers(topic)
         else:
             try: show_compound(topic.title())
             except Exception:
                 if show_papers(topic+" Nigeria")==0: show_papers(topic)
-    if st.session_state.history: st.download_button("Download History","\n".join(st.session_state.history),"BIO_History.txt")
 elif menu=="Quiz":
     st.header("BIO Quiz"); name=st.text_input("Your name","My King"); level=st.selectbox("Level",["Level 1","Level 2","Level 3"])
     QUIZ={"Level 1":QUIZ1,"Level 2":QUIZ2,"Level 3":QUIZ3}[level]
@@ -120,12 +127,11 @@ elif menu=="Quiz":
         st.success(f"{name} Score: {score}/5 = {score*2}/10 ({level})")
         for pick,(q,opts,ans) in zip(picks,QUIZ): st.write(("Correct: " if pick==ans else "Wrong: ")+q+" Answer: "+ans)
         if score==5: st.balloons()
-        cert=f"BIO QUIZ CERTIFICATE\n\n{name} scored {score}/5 = {score*2}/10 in BIO {level}\n\nBio Intelligent Oracle\nBuilt in Nigeria, for the World"
+        cert=f"BIO QUIZ CERTIFICATE\n\n{name} scored {score}/5 = {score*2}/10 in BIO {level}\nBio Intelligent Oracle"
         st.code(cert); st.download_button("Download Certificate",cert,"BIO_Certificate.txt")
 elif menu=="Flashcards":
-    st.header("Flashcards - African Plants")
-    i=st.session_state.card % len(PLANTS); sci,common,comp=PLANTS[i]
-    st.info(f"Card {i+1}/20"); st.subheader(common); st.write("Guess scientific name + compound first.")
+    st.header("Flashcards - African Plants"); i=st.session_state.card % len(PLANTS); sci,common,comp=PLANTS[i]
+    st.info(f"Card {i+1}/20"); st.subheader(common)
     if st.button("Show Answer"): st.session_state.show=True
     if st.session_state.show: st.success(f"{common} = {sci}"); st.write("Compound:",comp)
     a,b=st.columns(2)
