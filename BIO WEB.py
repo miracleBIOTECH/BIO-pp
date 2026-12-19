@@ -9,7 +9,7 @@ if "card" not in st.session_state: st.session_state.card=1
 if "show" not in st.session_state: st.session_state.show=False
 if "feedback" not in st.session_state: st.session_state.feedback=[]
 def get_json(url):
-    req=urllib.request.Request(url,headers={"User-Agent":"BIO/3.1"})
+    req=urllib.request.Request(url,headers={"User-Agent":"BIO/3.2"})
     with urllib.request.urlopen(req,timeout=25) as r: return json.loads(r.read().decode())
 def clean(t):
     t=html.unescape(html.unescape(t or ""))
@@ -54,9 +54,18 @@ ANS={
 "dna":{"Pidgin":"DNA na instruction book. A-T, G-C.","Hausa":"DNA littafin umarni ne. A-T, G-C.","English":"DNA is the instruction book. A-T, G-C.","Yoruba":"DNA je iwe ilana ara. A-T, G-C.","Igbo":"DNA bu akwukwo ntuziaka. A-T, G-C."},
 "diabetes":{"Pidgin":"Diabetes na sugar disease.","Hausa":"Diabetes cutar suga ce.","English":"Diabetes is a sugar disease.","Yoruba":"Diabetes je arun suga.","Igbo":"Diabetes bu oria shuga."},
 "lassa":{"Pidgin":"Lassa fever from rat.","Hausa":"Zazzabin Lassa daga bera ne.","English":"Lassa fever comes from rats.","Yoruba":"Iba Lassa lati eku ni.","Igbo":"Ahu oku Lassa sitere na oke."},
-"cancer":{"Pidgin":"Cancer na cell wey grow without control.","Hausa":"Cancer kwayar halitta ce da ke girma ba tare da iko ba.","English":"Cancer is cells growing without control.","Yoruba":"Cancer je selu ti o n dagba lai si ijanu.","Igbo":"Cancer bu mkpurundu na-eto na-enweghi njikwa."}}
+"cancer":{"Pidgin":"Cancer na cell wey grow without control.","Hausa":"Cancer kwayar halitta ce da ke girma ba tare da iko ba.","English":"Cancer is cells growing without control.","Yoruba":"Cancer je selu ti o n dagba lai si ijanu.","Igbo":"Cancer bu mkpurundu na-eto na-enweghi njikwa."},
+"hiv":{"Pidgin":"HIV na virus wey attack body defence. Test dey, treatment dey control am. No be death sentence.","Hausa":"HIV kwayar cuta ce da ke kai hari ga garkuwar jiki. Gwaji da magani akwai.","English":"HIV is a virus that attacks the immune system. Testing and treatment control it.","Yoruba":"HIV je kokoro ti o n ba agbara ara je. Ayewo ati oogun wa.","Igbo":"HIV bu nje na-awakpo nchekwa ahu. Nnwale na ogwu di."},
+"tuberculosis":{"Pidgin":"TB na cough disease from Mycobacterium tuberculosis. Cough pass 2 weeks, go test. Treatment dey free for Nigeria.","Hausa":"TB cutar tari ce, Mycobacterium tuberculosis. Tari sama da makonni 2, a je gwaji.","English":"TB is caused by Mycobacterium tuberculosis. Cough over 2 weeks, get tested. Treatment is free in Nigeria.","Yoruba":"TB je arun iko, Mycobacterium tuberculosis. Iko ju ose 2 lo, lo se ayewo.","Igbo":"TB bu oria ukwara, Mycobacterium tuberculosis. Ukwara kariri izu 2, ga nwale."},
+"asthma":{"Pidgin":"Asthma na breathing wahala, airway don narrow. Inhaler dey help, avoid smoke and dust.","Hausa":"Asthma wahalar numfashi ce. Inhaler na taimakawa, a guji hayaki.","English":"Asthma narrows the airways and makes breathing hard. Inhalers help, avoid smoke and dust.","Yoruba":"Asthma je isoro mimi. Inhaler n ran lowo, yago fun eefin.","Igbo":"Asthma bu nsogbu iku ume. Inhaler na-enyere aka, zere anwuru."},
+"ulcer":{"Pidgin":"Ulcer na sore for belle inside, often H. pylori or painkiller too much. See doctor, no self-medicate.","Hausa":"Ulcer rauni ne a ciki, sau da yawa H. pylori. A ga likita.","English":"Ulcer is a sore in the stomach, often H. pylori or too many painkillers. See a doctor.","Yoruba":"Ulcer je egbò inu, nigba miran H. pylori. Ri dokita.","Igbo":"Ulcer bu onya n'afo, otutu mgbe H. pylori. Hu dokita."},
+"genotype":{"Pidgin":"Genotype na your blood gene type: AA, AS, SS. AS + AS fit born SS sickle cell pikin. Test before marriage.","Hausa":"Genotype nau'in jini ne: AA, AS, SS. AS + AS na iya haifar SS. A yi gwaji kafin aure.","English":"Genotype is AA, AS, or SS. AS + AS can have an SS sickle cell child. Test before marriage.","Yoruba":"Genotype je AA, AS, SS. AS + AS le bi omo SS. Se ayewo ki o to se igbeyawo.","Igbo":"Genotype bu AA, AS, SS. AS + AS nwere ike imu nwa SS. Nwale tupu alumu di."},
+"sickle":{"Pidgin":"Sickle cell na SS genotype, red blood cell shape change, pain crisis dey. See specialist.","Hausa":"Sickle cell SS ne, kwayar jini na canza siffa. A ga kwararre.","English":"Sickle cell is SS genotype, red cells change shape and cause pain crises. See a specialist.","Yoruba":"Sickle cell je SS, selu eje n yi pada. Ri dokita pataki.","Igbo":"Sickle cell bu SS, mkpurundu obara na-agbanwe. Hu dokita puru iche."},
+"hypertension":{"Pidgin":"Hypertension na high BP, silent killer. Check BP, reduce salt, see doctor.","Hausa":"Hypertension hawan jini ne. A duba BP, a rage gishiri.","English":"Hypertension is high blood pressure, a silent killer. Check BP, reduce salt.","Yoruba":"Hypertension je eje riru. Se ayewo BP, din iyo ku.","Igbo":"Hypertension bu obara mgbali elu. Lelee BP, belata nnu."}}
 def ask_bio(q,lang):
     q=q.lower()
+    if q.strip().endswith(" tb") or " tb " in q or q.strip()=="tb": return ANS["tuberculosis"][lang]
+    if "blood pressure" in q or "high bp" in q: return ANS["hypertension"][lang]
     for k in ANS:
         if k in q: return ANS[k][lang]
     if "protein" in q or "insulin" in q: return "Insulin control sugar. UniProt P01308, length 110."
@@ -78,9 +87,9 @@ DISEASES={"Malaria":("malaria Nigeria Plasmodium","Artemisinin"),"Diabetes":("di
 menu=st.sidebar.selectbox("Menu",["Dashboard","About BIO","Share BIO","Feedback","Ask BIO","Quiz","Flashcards","Compound","Compare","Disease","Protein","DNA","Papers","African Plants","Languages","Data","Library","Health"])
 if menu=="Dashboard":
     st.header("Welcome My King")
-    a,b,c=st.columns(3); a.metric("Saved",len(st.session_state.lib)); b.metric("History",len(st.session_state.history)); c.metric("Version","3.1")
-    st.success("BIO v3.1. https://miracle-bio-app.streamlit.app/")
-    st.info("Sources: PubChem, UniProt, Europe PMC")
+    a,b,c=st.columns(3); a.metric("Saved",len(st.session_state.lib)); b.metric("History",len(st.session_state.history)); c.metric("Version","3.2")
+    st.success("BIO v3.2. https://miracle-bio-app.streamlit.app/")
+    st.info("Ask BIO now: malaria, cholera, HIV, TB, asthma, ulcer, genotype, hypertension + more")
     for h in st.session_state.history[-5:]: st.write("- "+h)
 elif menu=="About BIO":
     st.header("About BIO"); st.success("BIO - Bio Intelligent Oracle. Built in Nigeria, for the World.")
@@ -88,11 +97,9 @@ elif menu=="About BIO":
         st.write("- "+x)
     st.warning("No diagnosis, no prescription.")
 elif menu=="Share BIO":
-    st.header("Share BIO v3.1")
-    link="https://miracle-bio-app.streamlit.app/"
-    msg=f"I don build BIO - Bio Intelligent Oracle v3.1\nNigerian bioinformatics app: Ask for Pidgin/Hausa/Yoruba/Igbo, Quiz, Flashcards, Compound ADMET, Protein, DNA, Papers.\nBuilt in Nigeria, for the World.\nTry am: {link}"
-    st.code(msg); st.write("https://wa.me/?text="+urllib.parse.quote(msg))
-    st.download_button("Download Share Text",msg,"Share_BIO.txt")
+    st.header("Share BIO v3.2"); link="https://miracle-bio-app.streamlit.app/"
+    msg=f"I don build BIO - Bio Intelligent Oracle v3.2\nAsk for Pidgin/Hausa/Yoruba/Igbo: malaria, HIV, TB, genotype + Quiz, Flashcards, ADMET, Protein, DNA.\nBuilt in Nigeria, for the World.\nTry am: {link}"
+    st.code(msg); st.write("https://wa.me/?text="+urllib.parse.quote(msg)); st.download_button("Download Share Text",msg,"Share_BIO.txt")
 elif menu=="Feedback":
     st.header("Feedback - Wetin you think?")
     name=st.text_input("Your name","My King"); rating=st.slider("Rate BIO",1,5,5)
@@ -102,11 +109,11 @@ elif menu=="Feedback":
         st.session_state.feedback.append({"name":name,"rating":rating,"best":best,"comment":comment})
         st.success(f"Thank you {name}! Rating {rating}/5, Best: {best}"); st.balloons()
     if st.session_state.feedback:
-        df=pd.DataFrame(st.session_state.feedback); st.dataframe(df)
-        st.download_button("Download Feedback CSV",df.to_csv(index=False),"BIO_Feedback.csv")
+        df=pd.DataFrame(st.session_state.feedback); st.dataframe(df); st.download_button("Download Feedback CSV",df.to_csv(index=False),"BIO_Feedback.csv")
 elif menu=="Ask BIO":
     st.header("Ask BIO - Smart"); lang=st.selectbox("Language",["Pidgin","Hausa","English","Yoruba","Igbo"])
-    q=st.text_input("Your question","kini malaria")
+    st.info("Try: wetin be genotype, kini TB, menene HIV, gini bu ulcer")
+    q=st.text_input("Your question","wetin be genotype")
     if st.button("Ask"):
         st.session_state.history.append(f"Ask ({lang}): "+q); ans=ask_bio(q,lang); topic=topic_of(q)
         if ans:
@@ -200,5 +207,5 @@ elif menu=="Library":
     else: st.info("Empty")
 else:
     st.header("Health Education"); st.warning("No diagnosis, no prescription.")
-    t=st.selectbox("Topic",["Malaria","Lassa Fever","Diabetes","Hypertension","Cholera"])
-    st.write({"Malaria":"Test before treatment, use net.","Lassa Fever":"Go hospital early.","Diabetes":"Check sugar, see doctor.","Hypertension":"Check BP, reduce salt.","Cholera":"ORS, clean water, hospital."}[t])
+    t=st.selectbox("Topic",["Malaria","Lassa Fever","Diabetes","Hypertension","Cholera","HIV","TB","Asthma","Ulcer","Genotype"])
+    st.write({"Malaria":"Test before treatment, use net.","Lassa Fever":"Go hospital early.","Diabetes":"Check sugar, see doctor.","Hypertension":"Check BP, reduce salt.","Cholera":"ORS, clean water, hospital.","HIV":"Test, treatment dey control am.","TB":"Cough pass 2 weeks, go test.","Asthma":"Inhaler, avoid smoke.","Ulcer":"See doctor, no self-medicate.","Genotype":"AA, AS, SS. Test before marriage."}[t])
