@@ -1,12 +1,12 @@
 import streamlit as st, urllib.parse, urllib.request, json, re, html
-import pandas as pd, numpy as np
+import pandas as pd
 st.set_page_config(page_title="BIO", layout="wide")
 st.title("BIO - Bio Intelligent Oracle")
 st.write("Unveiling the Mystery of Life. Built in Nigeria, for the World")
 if "lib" not in st.session_state: st.session_state.lib=[]
 if "history" not in st.session_state: st.session_state.history=[]
 def get_json(url):
-    req=urllib.request.Request(url,headers={"User-Agent":"BIO/2.2"})
+    req=urllib.request.Request(url,headers={"User-Agent":"BIO/2.3"})
     with urllib.request.urlopen(req,timeout=25) as r: return json.loads(r.read().decode())
 def clean(t): return html.unescape(re.sub(r"<[^>]+>","",t or ""))
 @st.cache_data(ttl=3600)
@@ -30,8 +30,7 @@ def show_compound(name):
     st.image(f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/{cid}/PNG")
     for k,v in p.items(): st.write(k,":",v)
     st.info(f"Explain Simple: {name}, formula {p.get('MolecularFormula')}, ADMET {score}/100. Prediction only.")
-    report=f"BIO Report\nCompound: {name}\nCID: {cid}\nADMET: {score}/100\n"+"\n".join([f"{k}: {v}" for k,v in p.items()])
-    st.download_button("Download Report",report,f"BIO_{name}.txt")
+    st.download_button("Download Report",f"BIO Report\n{name}\nCID {cid}\nADMET {score}/100\n{p}",f"BIO_{name}.txt")
     st.session_state.lib.append({"name":name,"cid":cid,"formula":p.get("MolecularFormula"),"mw":p["MolecularWeight"],"admet":score})
 @st.cache_data(ttl=3600)
 def papers(q): return get_json(f"https://www.ebi.ac.uk/europepmc/webservices/rest/search?query={urllib.parse.quote(q)}&format=json&pageSize=10")["resultList"]["result"]
@@ -46,15 +45,15 @@ def ask_bio(q):
     if "dna" in q: return "DNA na instruction book for body. A-T, G-C. E make mRNA, mRNA make protein. Go DNA menu test am."
     if "protein" in q or "insulin" in q: return "Protein na worker for body. Insulin control sugar. Human insulin UniProt P01308, length 110. Go Protein menu."
     if "quercetin" in q: return "Quercetin na plant compound for Moringa, onion, apple. Formula C15H10O7, ADMET 100 for BIO prediction. No be proven drug yet."
-    if "curcumin" in q: return "Curcumin na turmeric yellow compound. Formula C21H20O6. Research dey on inflammation, but proof for human still dey grow."
+    if "curcumin" in q: return "Curcumin na turmeric yellow compound. Formula C21H20O6. Research dey, proof for human still dey grow."
     if "moringa" in q: return "Moringa oleifera, zogale for Hausa. Get quercetin, vitamins. Go African Plants search am live."
-    if "neem" in q or "dogonyaro" in q: return "Neem na dogonyaro, Azadirachta indica. Compound azadirachtin, insecticide research."
-    if "diabetes" in q or "sugar" in q: return "Diabetes na sugar disease, insulin no work well. Check sugar, exercise, see doctor. No self-medicate."
-    if "lassa" in q: return "Lassa fever from rat urine/food contamination. Fever, sore throat, bleeding danger. Go hospital early."
-    if "cancer" in q: return "Cancer na cell wey grow without control. Early test important. Compounds like curcumin na research, no be cure claim."
-    if "admet" in q: return "ADMET na prediction: Absorption, Distribution, Metabolism, Excretion, Toxicity. BIO score 100 mean good sign, no be guarantee."
+    if "neem" in q or "dogonyaro" in q: return "Neem na dogonyaro, Azadirachta indica. Compound azadirachtin."
+    if "diabetes" in q: return "Diabetes na sugar disease, insulin no work well. Check sugar, exercise, see doctor."
+    if "lassa" in q: return "Lassa fever from rat contamination. Go hospital early."
+    if "cancer" in q: return "Cancer na cell wey grow without control. Early test important. No cure claim."
+    if "admet" in q: return "ADMET na prediction: Absorption, Distribution, Metabolism, Excretion, Toxicity. Score 100 na good sign, no be guarantee."
     if "who" in q and "you" in q: return "Na BIO be this, Bio Intelligent Oracle. Built in Nigeria, for the World."
-    return "I never learn that one yet My King. Try ask: malaria, DNA, protein, quercetin, moringa, diabetes, ADMET. Or go Papers menu search am live."
+    return None
 CODON={"TTT":"F","TTC":"F","TTA":"L","TTG":"L","CTT":"L","CTC":"L","CTA":"L","CTG":"L","ATT":"I","ATC":"I","ATA":"I","ATG":"M","GTT":"V","GTC":"V","GTA":"V","GTG":"V","TCT":"S","TCC":"S","TCA":"S","TCG":"S","CCT":"P","CCC":"P","CCA":"P","CCG":"P","ACT":"T","ACC":"T","ACA":"T","ACG":"T","GCT":"A","GCC":"A","GCA":"A","GCG":"A","TAT":"Y","TAC":"Y","TAA":"*","TAG":"*","CAT":"H","CAC":"H","CAA":"Q","CAG":"Q","AAT":"N","AAC":"N","AAA":"K","AAG":"K","GAT":"D","GAC":"D","GAA":"E","GAG":"E","TGT":"C","TGC":"C","TGA":"*","TGG":"W","CGT":"R","CGC":"R","CGA":"R","CGG":"R","AGT":"S","AGC":"S","AGA":"R","AGG":"R","GGT":"G","GGC":"G","GGA":"G","GGG":"G"}
 PLANTS=[["Vernonia amygdalina","Bitter leaf","Vernodalin"],["Azadirachta indica","Neem","Azadirachtin"],["Artemisia annua","Sweet wormwood","Artemisinin"],["Curcuma longa","Turmeric","Curcumin"],["Moringa oleifera","Moringa","Quercetin"],["Zingiber officinale","Ginger","Gingerol"],["Allium sativum","Garlic","Allicin"],["Ocimum gratissimum","Scent leaf","Eugenol"],["Mangifera indica","Mango","Mangiferin"],["Psidium guajava","Guava","Quercetin"],["Carica papaya","Pawpaw","Carpaine"],["Anacardium occidentale","Cashew","Anacardic acid"],["Citrus sinensis","Orange","Hesperidin"],["Hibiscus sabdariffa","Zobo","Cyanidin"],["Parkia biglobosa","Locust bean","Catechin"],["Tamarindus indica","Tsamiya","Tartaric acid"],["Adansonia digitata","Baobab","Ascorbic acid"],["Khaya senegalensis","Mahogany","Limonin"],["Newbouldia laevis","Boundary tree","Lapachol"],["Gongronema latifolium","Utazi","Lupeol"]]
 WORDS=[["Malaria","Zazzabin cizon sauro","Iba","Iba"],["Fever","Zazzabi","Iba","Ahu oku"],["Blood","Jini","Eje","Obara"],["Hospital","Asibiti","Ile iwosan","Ulo ogwu"],["Medicine","Magani","Oogun","Ogwu"],["Pain","Ciwo","Irora","Mgbu"],["Water","Ruwa","Omi","Mmiri"],["Doctor","Likita","Dokita","Dokita"],["Headache","Ciwon kai","Efori","Isi owuwa"],["Pregnancy","Ciki","Oyun","Ime"]]
@@ -62,16 +61,21 @@ DISEASES={"Malaria":("malaria Nigeria Plasmodium","Artemisinin"),"Diabetes":("di
 menu=st.sidebar.selectbox("Menu",["Dashboard","Ask BIO","Compound","Compare","Disease","Protein","DNA","Papers","African Plants","Languages","Data","Library","Health"])
 if menu=="Dashboard":
     st.header("Welcome My King"); st.write("Ask BIO, Compound, Compare, Disease, Protein, DNA, Papers, Plants, Languages, Data")
-    a,b,c=st.columns(3); a.metric("Saved",len(st.session_state.lib)); b.metric("History",len(st.session_state.history)); c.metric("Version","2.2")
+    a,b,c=st.columns(3); a.metric("Saved",len(st.session_state.lib)); b.metric("History",len(st.session_state.history)); c.metric("Version","2.3")
     st.info("Sources: PubChem, UniProt, Europe PMC")
-    if st.session_state.history:
-        st.write("Recent:"); 
-        for h in st.session_state.history[-5:]: st.write("- "+h)
+    for h in st.session_state.history[-5:]: st.write("- "+h)
 elif menu=="Ask BIO":
-    st.header("Ask BIO"); st.write("Try: wetin be malaria? explain quercetin, wetin be DNA?")
-    q=st.text_input("Your question","Wetin be malaria?")
+    st.header("Ask BIO - Smart"); st.write("Try: explain caffeine, wetin be cholera?")
+    q=st.text_input("Your question","explain caffeine")
     if st.button("Ask"):
-        st.session_state.history.append("Ask: "+q); st.success(ask_bio(q))
+        st.session_state.history.append("Ask: "+q); ans=ask_bio(q)
+        if ans: st.success(ans)
+        else:
+            topic=re.sub(r"explain|wetin be|what is|tell me about|\?","",q.lower()).strip()
+            st.info("BIO memory no get am, make I search live for: "+topic)
+            try: show_compound(topic.title())
+            except Exception:
+                st.warning("No be compound. Na papers be this:"); show_papers(topic)
 elif menu=="Compound":
     st.header("Compound Search"); name=st.text_input("Compound name","Quercetin")
     if st.button("Search"):
@@ -113,21 +117,19 @@ elif menu=="Papers":
     st.header("Research Papers"); q=st.text_input("Topic","malaria Nigeria artemisinin")
     if st.button("Search"): show_papers(q)
 elif menu=="African Plants":
-    st.header("African Medicinal Plants - 20")
-    df=pd.DataFrame(PLANTS,columns=["Plant","Common Name","Compound"]); st.dataframe(df)
+    st.header("African Medicinal Plants - 20"); df=pd.DataFrame(PLANTS,columns=["Plant","Common Name","Compound"]); st.dataframe(df)
     plant=st.selectbox("Select plant",df["Plant"].tolist()); comp=df[df["Plant"]==plant]["Compound"].iloc[0]; st.write("Compound:",comp)
     if st.button("Search Compound Live"):
         try: show_compound(comp)
         except Exception: st.error("No result for "+comp)
 elif menu=="Languages":
-    st.header("Nigerian Health Languages"); st.dataframe(pd.DataFrame(WORDS,columns=["English","Hausa","Yoruba","Igbo"])); st.info("BIO go speak our language.")
+    st.header("Nigerian Health Languages"); st.dataframe(pd.DataFrame(WORDS,columns=["English","Hausa","Yoruba","Igbo"]))
 elif menu=="Data":
     st.header("Data Analysis"); f=st.file_uploader("Upload CSV or Excel",type=["csv","xlsx"])
     if f:
         df=pd.read_csv(f) if f.name.endswith("csv") else pd.read_excel(f); st.dataframe(df); st.write(df.describe(include="all"))
         num=df.select_dtypes(include="number")
-        if len(num.columns)>=2:
-            st.dataframe(num.corr()); st.line_chart(num)
+        if len(num.columns)>=2: st.dataframe(num.corr()); st.line_chart(num)
     txt=st.text_input("Numbers","10,12,11,13,20,22")
     if st.button("Quick Stats"): st.write(pd.Series([float(x) for x in txt.split(",")]).describe())
 elif menu=="Library":
@@ -139,3 +141,4 @@ else:
     st.header("Health Education"); st.warning("No diagnosis, no prescription. Emergency = hospital.")
     t=st.selectbox("Topic",["Malaria","Lassa Fever","Diabetes","Hypertension"])
     st.write({"Malaria":"Test before treatment, use net.","Lassa Fever":"Avoid rat contamination, go hospital early.","Diabetes":"Check sugar, exercise, see doctor.","Hypertension":"Check BP, reduce salt."}[t])
+
