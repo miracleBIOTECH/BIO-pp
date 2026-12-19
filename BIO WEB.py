@@ -8,7 +8,7 @@ if "history" not in st.session_state: st.session_state.history=[]
 if "card" not in st.session_state: st.session_state.card=1
 if "show" not in st.session_state: st.session_state.show=False
 def get_json(url):
-    req=urllib.request.Request(url,headers={"User-Agent":"BIO/2.9"})
+    req=urllib.request.Request(url,headers={"User-Agent":"BIO/3.0"})
     with urllib.request.urlopen(req,timeout=25) as r: return json.loads(r.read().decode())
 def clean(t):
     t=html.unescape(html.unescape(t or ""))
@@ -74,20 +74,28 @@ CODON={"TTT":"F","TTC":"F","TTA":"L","TTG":"L","CTT":"L","CTC":"L","CTA":"L","CT
 PLANTS=[["Vernonia amygdalina","Bitter leaf","Vernodalin"],["Azadirachta indica","Neem / Dogonyaro","Azadirachtin"],["Artemisia annua","Sweet wormwood","Artemisinin"],["Curcuma longa","Turmeric","Curcumin"],["Moringa oleifera","Moringa / Zogale","Quercetin"],["Zingiber officinale","Ginger","Gingerol"],["Allium sativum","Garlic","Allicin"],["Ocimum gratissimum","Scent leaf","Eugenol"],["Mangifera indica","Mango","Mangiferin"],["Psidium guajava","Guava","Quercetin"],["Carica papaya","Pawpaw","Carpaine"],["Anacardium occidentale","Cashew","Anacardic acid"],["Citrus sinensis","Orange","Hesperidin"],["Hibiscus sabdariffa","Zobo","Cyanidin"],["Parkia biglobosa","Locust bean","Catechin"],["Tamarindus indica","Tsamiya","Tartaric acid"],["Adansonia digitata","Baobab","Ascorbic acid"],["Khaya senegalensis","Mahogany","Limonin"],["Newbouldia laevis","Boundary tree","Lapachol"],["Gongronema latifolium","Utazi","Lupeol"]]
 WORDS=[["Malaria","Zazzabin cizon sauro","Iba","Iba"],["Fever","Zazzabi","Iba","Ahu oku"],["Blood","Jini","Eje","Obara"],["Hospital","Asibiti","Ile iwosan","Ulo ogwu"],["Medicine","Magani","Oogun","Ogwu"],["Pain","Ciwo","Irora","Mgbu"],["Water","Ruwa","Omi","Mmiri"],["Doctor","Likita","Dokita","Dokita"],["Headache","Ciwon kai","Efori","Isi owuwa"],["Pregnancy","Ciki","Oyun","Ime"]]
 DISEASES={"Malaria":("malaria Nigeria Plasmodium","Artemisinin"),"Diabetes":("diabetes Nigeria","Metformin"),"Cancer":("cancer Nigeria natural compound","Curcumin"),"Lassa Fever":("Lassa fever Nigeria","Ribavirin"),"Hypertension":("hypertension Nigeria","Amlodipine"),"Sickle Cell":("sickle cell Nigeria","Hydroxyurea"),"Cholera":("cholera Nigeria","ORS")}
-menu=st.sidebar.selectbox("Menu",["Dashboard","About BIO","Ask BIO","Quiz","Flashcards","Compound","Compare","Disease","Protein","DNA","Papers","African Plants","Languages","Data","Library","Health"])
+menu=st.sidebar.selectbox("Menu",["Dashboard","About BIO","Share BIO","Ask BIO","Quiz","Flashcards","Compound","Compare","Disease","Protein","DNA","Papers","African Plants","Languages","Data","Library","Health"])
 if menu=="Dashboard":
     st.header("Welcome My King")
-    a,b,c=st.columns(3); a.metric("Saved",len(st.session_state.lib)); b.metric("History",len(st.session_state.history)); c.metric("Version","2.9")
+    a,b,c=st.columns(3); a.metric("Saved",len(st.session_state.lib)); b.metric("History",len(st.session_state.history)); c.metric("Version","3.0")
+    st.success("BIO v3.0 Launch. Built in Nigeria, for the World.")
     st.info("Sources: PubChem, UniProt, Europe PMC")
     for h in st.session_state.history[-5:]: st.write("- "+h)
 elif menu=="About BIO":
     st.header("About BIO")
     st.success("BIO - Bio Intelligent Oracle. Unveiling the Mystery of Life. Built in Nigeria, for the World.")
-    st.write("BIO na Nigerian bioinformatics + health education app for students and researchers.")
-    for x in ["Ask BIO for Pidgin, Hausa, English, Yoruba, Igbo","Quiz Level 1-3 + Certificate","Flashcards: 20 African medicinal plants","Compound search + ADMET prediction (PubChem)","Compare compounds with charts","Protein search (UniProt) + AlphaFold link","DNA: GC, mRNA, protein, reverse complement","Research papers (Europe PMC), Nigeria focus","Disease research, Data analysis, Library CSV"]:
+    for x in ["Ask BIO: Pidgin, Hausa, English, Yoruba, Igbo","Quiz Level 1-3 + Certificate","Flashcards: 20 African plants","Compound + ADMET (PubChem)","Compare compounds","Protein (UniProt)","DNA analysis","Papers (Europe PMC)","Disease, Data, Library"]:
         st.write("- "+x)
-    st.warning("BIO no be doctor. No diagnosis, no prescription. ADMET na prediction only.")
-    st.download_button("Download About BIO","BIO - Bio Intelligent Oracle\nBuilt in Nigeria, for the World\nSources: PubChem, UniProt, Europe PMC","About_BIO.txt")
+    st.warning("No diagnosis, no prescription. ADMET na prediction only.")
+    st.download_button("Download About BIO","BIO - Bio Intelligent Oracle\nBuilt in Nigeria, for the World","About_BIO.txt")
+elif menu=="Share BIO":
+    st.header("Share BIO v3.0")
+    link=st.text_input("Paste your BIO app link here","https://share.streamlit.io/")
+    msg=f"I don build BIO - Bio Intelligent Oracle v3.0\nNigerian bioinformatics app: Ask for Pidgin/Hausa/Yoruba/Igbo, Quiz, Flashcards, Compound ADMET, Protein, DNA, Papers.\nBuilt in Nigeria, for the World.\nTry am: {link}"
+    st.code(msg)
+    st.write("WhatsApp share link:")
+    st.write("https://wa.me/?text="+urllib.parse.quote(msg))
+    st.download_button("Download Share Text",msg,"Share_BIO.txt")
 elif menu=="Ask BIO":
     st.header("Ask BIO - Smart"); lang=st.selectbox("Language",["Pidgin","Hausa","English","Yoruba","Igbo"])
     q=st.text_input("Your question","kini malaria")
@@ -119,8 +127,7 @@ elif menu=="Flashcards":
     i=st.session_state.card % len(PLANTS); sci,common,comp=PLANTS[i]
     st.info(f"Card {i+1}/20"); st.subheader(common); st.write("Guess scientific name + compound first.")
     if st.button("Show Answer"): st.session_state.show=True
-    if st.session_state.show:
-        st.success(f"{common} = {sci}"); st.write("Compound:",comp)
+    if st.session_state.show: st.success(f"{common} = {sci}"); st.write("Compound:",comp)
     a,b=st.columns(2)
     with a:
         if st.button("Next Card"): st.session_state.card+=1; st.session_state.show=False; st.rerun()
