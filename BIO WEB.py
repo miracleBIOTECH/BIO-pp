@@ -1,13 +1,14 @@
-import streamlit as st, urllib.parse, urllib.request, json, re, html
+import streamlit as st, urllib.parse, urllib.request, json, re, html, datetime
 import pandas as pd
-st.set_page_config(page_title="BIO", layout="wide")
+st.set_page_config(page_title="BIO v4.0", layout="wide")
 st.title("BIO - Bio Intelligent Oracle")
 st.write("Unveiling the Mystery of Life. Built in Nigeria, for the World")
 if "lib" not in st.session_state: st.session_state.lib=[]
 if "history" not in st.session_state: st.session_state.history=[]
 if "card" not in st.session_state: st.session_state.card=1
+TIPS=["Test for malaria before treatment, no guess.","Drink water small small: 70kg about 2.3 litres/day.","BP normal na below 120/80. Check am regular.","Sleep 7-9 hours, body dey repair for night.","Know your genotype AA AS SS before marriage.","Cough 2 weeks? Test for TB.","Wash hand, cholera dey fear soap.","BMI normal 18.5-24.9.","Reduce salt, hypertension na silent killer.","Moringa zogale get quercetin.","Sachet water na 50cl, 4.6 sachets = 2.3 litres.","Exercise waka 30 minutes help heart.","Diabetes: check sugar, reduce soft drink.","Ulcer fit be H. pylori, see doctor."]
 def get_json(url):
-    req=urllib.request.Request(url,headers={"User-Agent":"BIO/3.8"})
+    req=urllib.request.Request(url,headers={"User-Agent":"BIO/4.0"})
     with urllib.request.urlopen(req,timeout=25) as r: return json.loads(r.read().decode())
 def clean(t): return re.sub(r"<[^>]+>","",html.unescape(t or "")).strip()
 @st.cache_data(ttl=3600)
@@ -32,7 +33,7 @@ def show_compound(name):
 def papers(q): return get_json(f"https://www.ebi.ac.uk/europepmc/webservices/rest/search?query={urllib.parse.quote(q)}&format=json&pageSize=10")["resultList"]["result"]
 def show_papers(q):
     for r in papers(q): st.subheader(clean(r.get("title"))); st.write(clean(r.get("authorString")),r.get("pubYear",""))
-ANS={"malaria":"Malaria Plasmodium test before treatment.","dna":"DNA A-T G-C.","diabetes":"Diabetes sugar.","hiv":"HIV body defence.","tuberculosis":"TB cough 2 weeks.","genotype":"AA AS SS.","hypertension":"Silent killer BP below 120/80.","bmi":"BMI normal 18.5-24.9.","water":"33ml/kg 70kg=2.3 litres.","sleep":"Sleep 7-9 hours for adult. Body need rest repair."}
+ANS={"malaria":"Malaria Plasmodium test before treatment.","dna":"DNA A-T G-C.","diabetes":"Diabetes sugar.","hiv":"HIV body defence.","tuberculosis":"TB cough 2 weeks.","genotype":"AA AS SS.","hypertension":"Silent killer BP below 120/80.","bmi":"BMI normal 18.5-24.9.","water":"33ml/kg 70kg=2.3 litres.","sleep":"Sleep 7-9 hours."}
 def ask_bio(q):
     q=q.lower()
     if " bp" in q: return ANS["hypertension"]
@@ -47,40 +48,38 @@ QUIZ5=[("BMI normal?",["10-15","18.5-24.9","30-35","40-45"],"18.5-24.9"),("BP no
 PLANTS=[["Vernonia amygdalina","Bitter leaf","Vernodalin"],["Azadirachta indica","Neem","Azadirachtin"],["Curcuma longa","Turmeric","Curcumin"],["Moringa oleifera","Moringa","Quercetin"],["Hibiscus sabdariffa","Zobo","Cyanidin"]]
 menu=st.sidebar.selectbox("Menu",["Dashboard","Health Score","About BIO","Share BIO","Feedback","Ask BIO","Quiz","Flashcards","BMI Calculator","BP Checker","Water Calculator","Compound","Compare","Protein","DNA","Papers","African Plants","Library","Health"])
 if menu=="Dashboard":
-    a,b,c=st.columns(3); a.metric("Saved",len(st.session_state.lib)); b.metric("History",len(st.session_state.history)); c.metric("Version","3.8")
-    st.success("BIO v3.8 Daily Health Score don land. https://miracle-bio-app.streamlit.app/")
+    st.success("BIO v4.0 LAUNCH - Built in Nigeria, for the World!")
+    tip=TIPS[datetime.date.today().timetuple().tm_yday%len(TIPS)]
+    st.info("Daily Health Tip: "+tip)
+    a,b,c,d=st.columns(4); a.metric("Ask BIO","Pidgin+4"); b.metric("Quiz","Level 1-5"); c.metric("Health Score","/100"); d.metric("Version","4.0")
+    st.write("Use Menu left: **Ask BIO** question, **Quiz** test yourself, **Health Score** check body, **Compound** search quercetin")
+    st.code("https://miracle-bio-app.streamlit.app/")
+    if st.button("Celebrate v4.0"): st.balloons()
 elif menu=="Health Score":
     st.header("Daily Health Score")
-    st.info("BMI 25 + BP 25 + Water 25 + Sleep 25 = 100")
-    weight=st.number_input("Weight (kg)",30.0,200.0,70.0)
-    height=st.number_input("Height (m)",1.0,2.5,1.75)
-    sys=st.number_input("Systolic BP",70,250,110)
-    dia=st.number_input("Diastolic BP",40,150,70)
-    water=st.number_input("Water today (litres)",0.0,10.0,2.3)
-    sleep=st.number_input("Sleep last night (hours)",0.0,16.0,8.0)
+    weight=st.number_input("Weight (kg)",30.0,200.0,70.0); height=st.number_input("Height (m)",1.0,2.5,1.75)
+    sys=st.number_input("Systolic BP",70,250,110); dia=st.number_input("Diastolic BP",40,150,70)
+    water=st.number_input("Water today (litres)",0.0,10.0,2.3); sleep=st.number_input("Sleep (hours)",0.0,16.0,8.0)
     if st.button("Calculate Health Score"):
-        bmi=weight/(height*height)
-        bmi_s=25 if 18.5<=bmi<25 else 15 if bmi<30 else 5
-        bp_s=25 if sys<120 and dia<80 else 20 if sys<130 and dia<80 else 10 if sys<140 and dia<90 else 5 if sys<180 and dia<120 else 0
-        target=weight*33/1000; water_s=round(min(water/target,1)*25)
-        sleep_s=25 if 7<=sleep<=9 else 15 if 6<=sleep<7 or 9<sleep<=10 else 5
+        bmi=weight/(height*height); bmi_s=25 if 18.5<=bmi<25 else 15 if bmi<30 else 5
+        bp_s=25 if sys<120 and dia<80 else 20 if sys<130 and dia<80 else 10 if sys<140 and dia<90 else 5
+        water_s=round(min(water/(weight*33/1000),1)*25); sleep_s=25 if 7<=sleep<=9 else 15 if 6<=sleep<=10 else 5
         total=bmi_s+bp_s+water_s+sleep_s
-        st.success(f"Health Score: {total}/100")
-        st.progress(total/100)
+        st.success(f"Health Score: {total}/100"); st.progress(total/100)
         a,b,c,d=st.columns(4); a.metric("BMI",f"{bmi:.1f}",f"{bmi_s}/25"); b.metric("BP",f"{sys}/{dia}",f"{bp_s}/25"); c.metric("Water",f"{water}L",f"{water_s}/25"); d.metric("Sleep",f"{sleep}h",f"{sleep_s}/25")
-        advice="My King your body balance well!" if total>=85 else "Body dey try, small adjustment go help." if total>=65 else "My King take care: drink water, sleep well, reduce salt, see health worker if BP high."
-        st.info(advice); st.warning("Education only, no be diagnosis.")
+        st.info("My King your body balance well!" if total>=85 else "Take care small small My King.")
         if total>=85: st.balloons()
-        st.session_state.history.append(f"Health Score {total}/100")
-        st.download_button("Download Health Score",f"BIO Health Score {total}/100\nBMI {bmi:.1f} BP {sys}/{dia} Water {water}L Sleep {sleep}h\n{advice}","BIO_HealthScore.txt")
-elif menu=="About BIO": st.success("Built in Nigeria. Health Score, Quiz 1-5, BMI BP Water")
+        msg=f"My BIO Health Score na {total}/100! BMI {bmi:.1f} BP {sys}/{dia}\nCheck your own: https://miracle-bio-app.streamlit.app/"
+        st.code(msg); st.write("Share for WhatsApp: https://wa.me/?text="+urllib.parse.quote(msg))
+        st.download_button("Download Health Score",msg,"BIO_HealthScore.txt")
+elif menu=="About BIO": st.success("BIO v4.0 Built in Nigeria. Ask, Quiz 1-5, Health Score, ADMET")
 elif menu=="Share BIO":
-    msg="BIO v3.8 Daily Health Score /100\nhttps://miracle-bio-app.streamlit.app/"; st.code(msg); st.write("https://wa.me/?text="+urllib.parse.quote(msg))
+    msg="BIO v4.0 Ask Pidgin + Quiz + Health Score /100\nhttps://miracle-bio-app.streamlit.app/"; st.code(msg); st.write("https://wa.me/?text="+urllib.parse.quote(msg))
 elif menu=="Feedback":
-    name=st.text_input("Name","My King")
-    if st.button("Submit Feedback"): st.success("Thank you "+name); st.balloons()
+    name=st.text_input("Name","My King"); rating=st.slider("Rate BIO v4.0",1,5,5)
+    if st.button("Submit Feedback"): st.success(f"Thank you {name} {rating}/5"); st.balloons()
 elif menu=="Ask BIO":
-    lang=st.selectbox("Language",["Pidgin","Hausa","English","Yoruba","Igbo"]); q=st.text_input("Question","wetin be sleep")
+    lang=st.selectbox("Language",["Pidgin","Hausa","English","Yoruba","Igbo"]); q=st.text_input("Question","wetin be malaria")
     if st.button("Ask"):
         ans=ask_bio(q); st.success(ans) if ans else show_papers(q)
 elif menu=="Quiz":
@@ -97,7 +96,7 @@ elif menu=="Flashcards":
     if st.button("Next Card"): st.session_state.card+=1; st.rerun()
 elif menu=="BMI Calculator":
     w=st.number_input("Weight (kg)",30.0,200.0,70.0); h=st.number_input("Height (m)",1.0,2.5,1.75)
-    if st.button("Calculate BMI"): st.success(f"BMI: {w/(h*h):.1f}")
+    if st.button("Calculate BMI"): st.success(f"BMI {w/(h*h):.1f}")
 elif menu=="BP Checker":
     sys=st.number_input("Systolic",70,250,110); dia=st.number_input("Diastolic",40,150,70)
     if st.button("Check BP"): st.success(f"BP {sys}/{dia} {'Normal' if sys<120 and dia<80 else 'Check'}")
@@ -119,8 +118,8 @@ elif menu=="DNA":
     dna=st.text_area("DNA","ATGGCCATT")
     if st.button("Analyze"): st.write(len(dna))
 elif menu=="Papers":
-    q=st.text_input("Topic","sleep health Nigeria")
+    q=st.text_input("Topic","malaria Nigeria")
     if st.button("Search"): show_papers(q)
 elif menu=="African Plants": st.dataframe(pd.DataFrame(PLANTS,columns=["Plant","Common","Compound"]))
 elif menu=="Library": st.dataframe(pd.DataFrame(st.session_state.lib)) if st.session_state.lib else st.info("Empty")
-else: st.write("BMI 18.5-24.9 BP below 120/80 Water 2.3L Sleep 7-9h")
+else: st.write(TIPS[0])
