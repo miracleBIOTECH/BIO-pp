@@ -6,7 +6,7 @@ st.write("Unveiling the Mystery of Life. Built in Nigeria, for the World")
 if "lib" not in st.session_state: st.session_state.lib=[]
 if "history" not in st.session_state: st.session_state.history=[]
 def get_json(url):
-    req=urllib.request.Request(url,headers={"User-Agent":"BIO/2.5"})
+    req=urllib.request.Request(url,headers={"User-Agent":"BIO/2.6"})
     with urllib.request.urlopen(req,timeout=25) as r: return json.loads(r.read().decode())
 def clean(t):
     t=html.unescape(html.unescape(t or ""))
@@ -44,14 +44,14 @@ def show_papers(q):
         if r.get("doi"): st.write("https://doi.org/"+r["doi"])
     return len(res)
 ANS={
-"malaria":{"Pidgin":"Malaria na zazzabin cizon sauro. Parasite Plasmodium, mosquito carry am. Test before treatment, sleep under net.","Hausa":"Malaria ita ce zazzabin cizon sauro. Kwayar Plasmodium ce, sauro ke yada ta. A yi gwaji kafin magani, a kwanta cikin gidan sauro.","English":"Malaria is caused by Plasmodium parasites transmitted by mosquitoes. Test before treatment and sleep under a net."},
-"cholera":{"Pidgin":"Cholera na amai da gudawa from dirty water/food, bacteria Vibrio cholerae. Drink ORS, clean water, go hospital quick.","Hausa":"Cholera ita ce amai da gudawa daga ruwan sha ko abinci mai datti, kwayar Vibrio cholerae. A sha ORS, ruwa mai tsafta, a je asibiti da wuri.","English":"Cholera is severe diarrhoea and vomiting from contaminated water/food, caused by Vibrio cholerae. Take ORS, clean water, go to hospital quickly."},
-"typhoid":{"Pidgin":"Typhoid na zazzabin typhoid from Salmonella typhi, dirty water/food. Test for hospital, no self-medicate.","Hausa":"Typhoid zazzabi ne daga Salmonella typhi, daga ruwa ko abinci mai datti. A yi gwaji a asibiti.","English":"Typhoid fever is caused by Salmonella typhi from contaminated water/food. Get tested at a hospital."},
-"hepatitis":{"Pidgin":"Hepatitis na inflammation for liver, virus fit cause am, eye fit yellow. Vaccine dey for hepatitis B.","Hausa":"Hepatitis kumburin hanta ne, kwayar cuta na iya haddasawa, ido na iya yin rawaya. Akwai rigakafin hepatitis B.","English":"Hepatitis is liver inflammation, often viral, eyes may turn yellow. Hepatitis B vaccine exists."},
-"dna":{"Pidgin":"DNA na instruction book for body. A-T, G-C. E make mRNA, mRNA make protein.","Hausa":"DNA littafin umarni ne na jiki. A-T, G-C. Yana yin mRNA, mRNA yana yin protein.","English":"DNA is the instruction book of the body. A-T, G-C. It makes mRNA, mRNA makes protein."},
-"diabetes":{"Pidgin":"Diabetes na sugar disease, insulin no work well. Check sugar, exercise, see doctor.","Hausa":"Diabetes cutar suga ce, insulin ba ya aiki sosai. A duba suga, a motsa jiki, a ga likita.","English":"Diabetes is a sugar disease where insulin does not work well. Check sugar, exercise, see a doctor."},
-"lassa":{"Pidgin":"Lassa fever from rat contamination. Go hospital early.","Hausa":"Zazzabin Lassa daga bera ne. A je asibiti da wuri.","English":"Lassa fever comes from rat contamination. Go to hospital early."},
-"cancer":{"Pidgin":"Cancer na cell wey grow without control. Early test important. No cure claim.","Hausa":"Cancer kwayar halitta ce da ke girma ba tare da iko ba. Gwaji da wuri yana da muhimmanci.","English":"Cancer is cells growing without control. Early testing is important."}}
+"malaria":{"Pidgin":"Malaria na zazzabin cizon sauro. Parasite Plasmodium, mosquito carry am. Test before treatment, sleep under net.","Hausa":"Malaria ita ce zazzabin cizon sauro. Kwayar Plasmodium ce, sauro ke yada ta. A yi gwaji kafin magani, a kwanta cikin gidan sauro.","English":"Malaria is caused by Plasmodium parasites transmitted by mosquitoes. Test before treatment and sleep under a net.","Yoruba":"Malaria je iba ti efon n tan ka, kokoro Plasmodium ni o n fa a. Se ayewo ki o to lo oogun, sun abe apo efon.","Igbo":"Malaria bu iba nke anwuta na-ebu, nje Plasmodium na-akpata ya. Nyochaa tupu ogwu, rahua n'ime ugbu anwuta."},
+"cholera":{"Pidgin":"Cholera na amai da gudawa from dirty water/food, bacteria Vibrio cholerae. Drink ORS, clean water, go hospital quick.","Hausa":"Cholera ita ce amai da gudawa daga ruwan sha ko abinci mai datti, kwayar Vibrio cholerae. A sha ORS, ruwa mai tsafta, a je asibiti da wuri.","English":"Cholera is severe diarrhoea and vomiting from contaminated water/food, caused by Vibrio cholerae. Take ORS, clean water, go to hospital quickly.","Yoruba":"Cholera je igbe gbuuru ati eebi lati omi tabi ounje eleri, kokoro Vibrio cholerae. Mu ORS, omi mimo, lo ile iwosan ni kiakia.","Igbo":"Cholera bu afọ ọsịsa na agbọ site na mmiri maobu nri ruru unyi, nje Vibrio cholerae. Nuo ORS, mmiri di ocha, gaa ulo ogwu ngwa."},
+"typhoid":{"Pidgin":"Typhoid na zazzabin typhoid from Salmonella typhi, dirty water/food. Test for hospital.","Hausa":"Typhoid zazzabi ne daga Salmonella typhi. A yi gwaji a asibiti.","English":"Typhoid fever is caused by Salmonella typhi from contaminated water/food. Get tested.","Yoruba":"Typhoid je iba lati Salmonella typhi, omi tabi ounje eleri. Se ayewo ni ile iwosan.","Igbo":"Typhoid bu ahu oku site na Salmonella typhi. Nyochaa n'ulo ogwu."},
+"hepatitis":{"Pidgin":"Hepatitis na inflammation for liver, eye fit yellow. Vaccine dey for hepatitis B.","Hausa":"Hepatitis kumburin hanta ne, ido na iya yin rawaya. Akwai rigakafin hepatitis B.","English":"Hepatitis is liver inflammation, eyes may turn yellow. Hepatitis B vaccine exists.","Yoruba":"Hepatitis je wiwu edo, oju le di ofeefee. Ajesara hepatitis B wa.","Igbo":"Hepatitis bu mbufụt imeju, anya nwere ike icha odo. Ogwu mgbochi hepatitis B di."},
+"dna":{"Pidgin":"DNA na instruction book for body. A-T, G-C. E make mRNA, mRNA make protein.","Hausa":"DNA littafin umarni ne na jiki. A-T, G-C.","English":"DNA is the instruction book of the body. A-T, G-C. It makes mRNA, mRNA makes protein.","Yoruba":"DNA je iwe ilana ara. A-T, G-C. O n se mRNA, mRNA n se protein.","Igbo":"DNA bu akwukwo ntuziaka ahu. A-T, G-C. O na-eme mRNA, mRNA na-eme protein."},
+"diabetes":{"Pidgin":"Diabetes na sugar disease, insulin no work well. Check sugar, see doctor.","Hausa":"Diabetes cutar suga ce. A duba suga, a ga likita.","English":"Diabetes is a sugar disease where insulin does not work well.","Yoruba":"Diabetes je arun suga, insulin ko sise daradara. Wo dokita.","Igbo":"Diabetes bu oria shuga, insulin anaghi aru oru nke oma. Hu dokita."},
+"lassa":{"Pidgin":"Lassa fever from rat contamination. Go hospital early.","Hausa":"Zazzabin Lassa daga bera ne. A je asibiti da wuri.","English":"Lassa fever comes from rat contamination. Go to hospital early.","Yoruba":"Iba Lassa lati eku ni. Lo ile iwosan ni kutukutu.","Igbo":"Ahu oku Lassa sitere na oke. Gaa ulo ogwu n'oge."},
+"cancer":{"Pidgin":"Cancer na cell wey grow without control. Early test important.","Hausa":"Cancer kwayar halitta ce da ke girma ba tare da iko ba.","English":"Cancer is cells growing without control. Early testing is important.","Yoruba":"Cancer je selu ti o n dagba lai si ijanu. Ayewo kutukutu se pataki.","Igbo":"Cancer bu mkpụrụ ndụ na-eto na-enweghi njikwa. Nnyocha n'oge di mkpa."}}
 def ask_bio(q,lang):
     q=q.lower()
     for k in ANS:
@@ -64,21 +64,22 @@ def ask_bio(q,lang):
     if "admet" in q: return "ADMET: Absorption, Distribution, Metabolism, Excretion, Toxicity. Prediction only."
     if "who" in q and "you" in q: return "Na BIO be this, Bio Intelligent Oracle. Built in Nigeria, for the World."
     return None
-def topic_of(q): return re.sub(r"watin be|wetin be|watin|wetin|explain|what is|tell me about|menene|me ye|\?","",q.lower()).strip()
+def topic_of(q): return re.sub(r"watin be|wetin be|watin|wetin|explain|what is|tell me about|menene|me ye|kini|gini bu|\?","",q.lower()).strip()
+QUIZ=[("Wetin cause malaria?",["Bacteria","Plasmodium parasite","Virus","Fungus"],"Plasmodium parasite"),("DNA base pair: A dey pair with?",["G","C","T","A"],"T"),("Quercetin dey inside which plant?",["Moringa","Rice","Yam","Maize"],"Moringa"),("Cholera danger pass na?",["Dehydration","Hair loss","Blindness","Cough"],"Dehydration"),("Insulin dey control?",["Blood sugar","Blood pressure","Temperature","Breathing"],"Blood sugar")]
 CODON={"TTT":"F","TTC":"F","TTA":"L","TTG":"L","CTT":"L","CTC":"L","CTA":"L","CTG":"L","ATT":"I","ATC":"I","ATA":"I","ATG":"M","GTT":"V","GTC":"V","GTA":"V","GTG":"V","TCT":"S","TCC":"S","TCA":"S","TCG":"S","CCT":"P","CCC":"P","CCA":"P","CCG":"P","ACT":"T","ACC":"T","ACA":"T","ACG":"T","GCT":"A","GCC":"A","GCA":"A","GCG":"A","TAT":"Y","TAC":"Y","TAA":"*","TAG":"*","CAT":"H","CAC":"H","CAA":"Q","CAG":"Q","AAT":"N","AAC":"N","AAA":"K","AAG":"K","GAT":"D","GAC":"D","GAA":"E","GAG":"E","TGT":"C","TGC":"C","TGA":"*","TGG":"W","CGT":"R","CGC":"R","CGA":"R","CGG":"R","AGT":"S","AGC":"S","AGA":"R","AGG":"R","GGT":"G","GGC":"G","GGA":"G","GGG":"G"}
 PLANTS=[["Vernonia amygdalina","Bitter leaf","Vernodalin"],["Azadirachta indica","Neem","Azadirachtin"],["Artemisia annua","Sweet wormwood","Artemisinin"],["Curcuma longa","Turmeric","Curcumin"],["Moringa oleifera","Moringa","Quercetin"],["Zingiber officinale","Ginger","Gingerol"],["Allium sativum","Garlic","Allicin"],["Ocimum gratissimum","Scent leaf","Eugenol"],["Mangifera indica","Mango","Mangiferin"],["Psidium guajava","Guava","Quercetin"],["Carica papaya","Pawpaw","Carpaine"],["Anacardium occidentale","Cashew","Anacardic acid"],["Citrus sinensis","Orange","Hesperidin"],["Hibiscus sabdariffa","Zobo","Cyanidin"],["Parkia biglobosa","Locust bean","Catechin"],["Tamarindus indica","Tsamiya","Tartaric acid"],["Adansonia digitata","Baobab","Ascorbic acid"],["Khaya senegalensis","Mahogany","Limonin"],["Newbouldia laevis","Boundary tree","Lapachol"],["Gongronema latifolium","Utazi","Lupeol"]]
 WORDS=[["Malaria","Zazzabin cizon sauro","Iba","Iba"],["Fever","Zazzabi","Iba","Ahu oku"],["Blood","Jini","Eje","Obara"],["Hospital","Asibiti","Ile iwosan","Ulo ogwu"],["Medicine","Magani","Oogun","Ogwu"],["Pain","Ciwo","Irora","Mgbu"],["Water","Ruwa","Omi","Mmiri"],["Doctor","Likita","Dokita","Dokita"],["Headache","Ciwon kai","Efori","Isi owuwa"],["Pregnancy","Ciki","Oyun","Ime"]]
 DISEASES={"Malaria":("malaria Nigeria Plasmodium","Artemisinin"),"Diabetes":("diabetes Nigeria","Metformin"),"Cancer":("cancer Nigeria natural compound","Curcumin"),"Lassa Fever":("Lassa fever Nigeria","Ribavirin"),"Hypertension":("hypertension Nigeria","Amlodipine"),"Sickle Cell":("sickle cell Nigeria","Hydroxyurea"),"Cholera":("cholera Nigeria","ORS")}
-menu=st.sidebar.selectbox("Menu",["Dashboard","Ask BIO","Compound","Compare","Disease","Protein","DNA","Papers","African Plants","Languages","Data","Library","Health"])
+menu=st.sidebar.selectbox("Menu",["Dashboard","Ask BIO","Quiz","Compound","Compare","Disease","Protein","DNA","Papers","African Plants","Languages","Data","Library","Health"])
 if menu=="Dashboard":
     st.header("Welcome My King")
-    a,b,c=st.columns(3); a.metric("Saved",len(st.session_state.lib)); b.metric("History",len(st.session_state.history)); c.metric("Version","2.5")
+    a,b,c=st.columns(3); a.metric("Saved",len(st.session_state.lib)); b.metric("History",len(st.session_state.history)); c.metric("Version","2.6")
     st.info("Sources: PubChem, UniProt, Europe PMC")
     for h in st.session_state.history[-5:]: st.write("- "+h)
 elif menu=="Ask BIO":
     st.header("Ask BIO - Smart")
-    lang=st.selectbox("Language",["Pidgin","Hausa","English"])
-    q=st.text_input("Your question","menene malaria")
+    lang=st.selectbox("Language",["Pidgin","Hausa","English","Yoruba","Igbo"])
+    q=st.text_input("Your question","kini malaria")
     if st.button("Ask"):
         st.session_state.history.append(f"Ask ({lang}): "+q); ans=ask_bio(q,lang); topic=topic_of(q)
         if ans:
@@ -91,8 +92,19 @@ elif menu=="Ask BIO":
             except Exception:
                 st.warning("No be compound. Na Nigeria papers be this:")
                 if show_papers(topic+" Nigeria")==0: show_papers(topic)
-    if st.session_state.history:
-        st.download_button("Download History","\n".join(st.session_state.history),"BIO_History.txt")
+    if st.session_state.history: st.download_button("Download History","\n".join(st.session_state.history),"BIO_History.txt")
+elif menu=="Quiz":
+    st.header("BIO Quiz - Student Mode")
+    with st.form("quiz"):
+        picks=[st.radio(f"{i+1}. {q}",opts,key=f"q{i}") for i,(q,opts,ans) in enumerate(QUIZ)]
+        done=st.form_submit_button("Submit Quiz")
+    if done:
+        score=sum(1 for pick,(q,opts,ans) in zip(picks,QUIZ) if pick==ans)
+        st.success(f"Score: {score}/5 = {score*2}/10")
+        st.session_state.history.append(f"Quiz: {score}/5")
+        for pick,(q,opts,ans) in zip(picks,QUIZ):
+            st.write(("Correct: " if pick==ans else "Wrong: ")+q+" Answer: "+ans)
+        if score==5: st.balloons()
 elif menu=="Compound":
     st.header("Compound Search"); name=st.text_input("Compound name","Quercetin")
     if st.button("Search"):
@@ -157,6 +169,7 @@ else:
     st.header("Health Education"); st.warning("No diagnosis, no prescription. Emergency = hospital.")
     t=st.selectbox("Topic",["Malaria","Lassa Fever","Diabetes","Hypertension","Cholera"])
     st.write({"Malaria":"Test before treatment, use net.","Lassa Fever":"Avoid rat contamination, go hospital early.","Diabetes":"Check sugar, exercise, see doctor.","Hypertension":"Check BP, reduce salt.","Cholera":"ORS, clean water, hospital quick."}[t])
+
 
 
 
