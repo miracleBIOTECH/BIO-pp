@@ -8,7 +8,7 @@ if "history" not in st.session_state: st.session_state.history=[]
 if "card" not in st.session_state: st.session_state.card=1
 if "show" not in st.session_state: st.session_state.show=False
 def get_json(url):
-    req=urllib.request.Request(url,headers={"User-Agent":"BIO/2.8"})
+    req=urllib.request.Request(url,headers={"User-Agent":"BIO/2.9"})
     with urllib.request.urlopen(req,timeout=25) as r: return json.loads(r.read().decode())
 def clean(t):
     t=html.unescape(html.unescape(t or ""))
@@ -69,16 +69,25 @@ def ask_bio(q,lang):
 def topic_of(q): return re.sub(r"watin be|wetin be|watin|wetin|explain|what is|tell me about|menene|kini|gini bu|\?","",q.lower()).strip()
 QUIZ1=[("Wetin cause malaria?",["Bacteria","Plasmodium parasite","Virus","Fungus"],"Plasmodium parasite"),("DNA A dey pair with?",["G","C","T","A"],"T"),("Quercetin dey inside?",["Moringa","Rice","Yam","Maize"],"Moringa"),("Cholera danger pass?",["Dehydration","Hair loss","Blindness","Cough"],"Dehydration"),("Insulin dey control?",["Blood sugar","Blood pressure","Temperature","Breathing"],"Blood sugar")]
 QUIZ2=[("ADMET A stand for?",["Absorption","Antibody","Atom","Amino acid"],"Absorption"),("Curcumin dey inside?",["Turmeric","Garlic","Neem","Zobo"],"Turmeric"),("Dogonyaro scientific name?",["Azadirachta indica","Moringa oleifera","Curcuma longa","Allium sativum"],"Azadirachta indica"),("Human insulin UniProt ID?",["P01308","P68871","Q9Y6K9","P04637"],"P01308"),("Artemisinin dey treat?",["Malaria","Cholera","Typhoid","Diabetes"],"Malaria")]
+QUIZ3=[("Quercetin formula?",["C15H10O7","C21H20O6","C6H12O6","H2O"],"C15H10O7"),("Zobo scientific name?",["Hibiscus sabdariffa","Moringa oleifera","Azadirachta indica","Curcuma longa"],"Hibiscus sabdariffa"),("DNA G dey pair with?",["C","A","T","G"],"C"),("Vibrio cholerae dey cause?",["Cholera","Malaria","Typhoid","Lassa"],"Cholera"),("Lipinski MW limit?",["500","100","1000","50"],"500")]
 CODON={"TTT":"F","TTC":"F","TTA":"L","TTG":"L","CTT":"L","CTC":"L","CTA":"L","CTG":"L","ATT":"I","ATC":"I","ATA":"I","ATG":"M","GTT":"V","GTC":"V","GTA":"V","GTG":"V","TCT":"S","TCC":"S","TCA":"S","TCG":"S","CCT":"P","CCC":"P","CCA":"P","CCG":"P","ACT":"T","ACC":"T","ACA":"T","ACG":"T","GCT":"A","GCC":"A","GCA":"A","GCG":"A","TAT":"Y","TAC":"Y","TAA":"*","TAG":"*","CAT":"H","CAC":"H","CAA":"Q","CAG":"Q","AAT":"N","AAC":"N","AAA":"K","AAG":"K","GAT":"D","GAC":"D","GAA":"E","GAG":"E","TGT":"C","TGC":"C","TGA":"*","TGG":"W","CGT":"R","CGC":"R","CGA":"R","CGG":"R","AGT":"S","AGC":"S","AGA":"R","AGG":"R","GGT":"G","GGC":"G","GGA":"G","GGG":"G"}
 PLANTS=[["Vernonia amygdalina","Bitter leaf","Vernodalin"],["Azadirachta indica","Neem / Dogonyaro","Azadirachtin"],["Artemisia annua","Sweet wormwood","Artemisinin"],["Curcuma longa","Turmeric","Curcumin"],["Moringa oleifera","Moringa / Zogale","Quercetin"],["Zingiber officinale","Ginger","Gingerol"],["Allium sativum","Garlic","Allicin"],["Ocimum gratissimum","Scent leaf","Eugenol"],["Mangifera indica","Mango","Mangiferin"],["Psidium guajava","Guava","Quercetin"],["Carica papaya","Pawpaw","Carpaine"],["Anacardium occidentale","Cashew","Anacardic acid"],["Citrus sinensis","Orange","Hesperidin"],["Hibiscus sabdariffa","Zobo","Cyanidin"],["Parkia biglobosa","Locust bean","Catechin"],["Tamarindus indica","Tsamiya","Tartaric acid"],["Adansonia digitata","Baobab","Ascorbic acid"],["Khaya senegalensis","Mahogany","Limonin"],["Newbouldia laevis","Boundary tree","Lapachol"],["Gongronema latifolium","Utazi","Lupeol"]]
 WORDS=[["Malaria","Zazzabin cizon sauro","Iba","Iba"],["Fever","Zazzabi","Iba","Ahu oku"],["Blood","Jini","Eje","Obara"],["Hospital","Asibiti","Ile iwosan","Ulo ogwu"],["Medicine","Magani","Oogun","Ogwu"],["Pain","Ciwo","Irora","Mgbu"],["Water","Ruwa","Omi","Mmiri"],["Doctor","Likita","Dokita","Dokita"],["Headache","Ciwon kai","Efori","Isi owuwa"],["Pregnancy","Ciki","Oyun","Ime"]]
 DISEASES={"Malaria":("malaria Nigeria Plasmodium","Artemisinin"),"Diabetes":("diabetes Nigeria","Metformin"),"Cancer":("cancer Nigeria natural compound","Curcumin"),"Lassa Fever":("Lassa fever Nigeria","Ribavirin"),"Hypertension":("hypertension Nigeria","Amlodipine"),"Sickle Cell":("sickle cell Nigeria","Hydroxyurea"),"Cholera":("cholera Nigeria","ORS")}
-menu=st.sidebar.selectbox("Menu",["Dashboard","Ask BIO","Quiz","Flashcards","Compound","Compare","Disease","Protein","DNA","Papers","African Plants","Languages","Data","Library","Health"])
+menu=st.sidebar.selectbox("Menu",["Dashboard","About BIO","Ask BIO","Quiz","Flashcards","Compound","Compare","Disease","Protein","DNA","Papers","African Plants","Languages","Data","Library","Health"])
 if menu=="Dashboard":
     st.header("Welcome My King")
-    a,b,c=st.columns(3); a.metric("Saved",len(st.session_state.lib)); b.metric("History",len(st.session_state.history)); c.metric("Version","2.8")
+    a,b,c=st.columns(3); a.metric("Saved",len(st.session_state.lib)); b.metric("History",len(st.session_state.history)); c.metric("Version","2.9")
     st.info("Sources: PubChem, UniProt, Europe PMC")
     for h in st.session_state.history[-5:]: st.write("- "+h)
+elif menu=="About BIO":
+    st.header("About BIO")
+    st.success("BIO - Bio Intelligent Oracle. Unveiling the Mystery of Life. Built in Nigeria, for the World.")
+    st.write("BIO na Nigerian bioinformatics + health education app for students and researchers.")
+    for x in ["Ask BIO for Pidgin, Hausa, English, Yoruba, Igbo","Quiz Level 1-3 + Certificate","Flashcards: 20 African medicinal plants","Compound search + ADMET prediction (PubChem)","Compare compounds with charts","Protein search (UniProt) + AlphaFold link","DNA: GC, mRNA, protein, reverse complement","Research papers (Europe PMC), Nigeria focus","Disease research, Data analysis, Library CSV"]:
+        st.write("- "+x)
+    st.warning("BIO no be doctor. No diagnosis, no prescription. ADMET na prediction only.")
+    st.download_button("Download About BIO","BIO - Bio Intelligent Oracle\nBuilt in Nigeria, for the World\nSources: PubChem, UniProt, Europe PMC","About_BIO.txt")
 elif menu=="Ask BIO":
     st.header("Ask BIO - Smart"); lang=st.selectbox("Language",["Pidgin","Hausa","English","Yoruba","Igbo"])
     q=st.text_input("Your question","kini malaria")
@@ -93,8 +102,8 @@ elif menu=="Ask BIO":
                 if show_papers(topic+" Nigeria")==0: show_papers(topic)
     if st.session_state.history: st.download_button("Download History","\n".join(st.session_state.history),"BIO_History.txt")
 elif menu=="Quiz":
-    st.header("BIO Quiz"); name=st.text_input("Your name","My King"); level=st.selectbox("Level",["Level 1","Level 2"])
-    QUIZ=QUIZ1 if level=="Level 1" else QUIZ2
+    st.header("BIO Quiz"); name=st.text_input("Your name","My King"); level=st.selectbox("Level",["Level 1","Level 2","Level 3"])
+    QUIZ={"Level 1":QUIZ1,"Level 2":QUIZ2,"Level 3":QUIZ3}[level]
     with st.form("quiz"):
         picks=[st.radio(f"{i+1}. {q}",opts,key=f"{level}{i}") for i,(q,opts,ans) in enumerate(QUIZ)]
         done=st.form_submit_button("Submit Quiz")
@@ -108,11 +117,10 @@ elif menu=="Quiz":
 elif menu=="Flashcards":
     st.header("Flashcards - African Plants")
     i=st.session_state.card % len(PLANTS); sci,common,comp=PLANTS[i]
-    st.info(f"Card {i+1}/20"); st.subheader(common); st.write("Wetin be scientific name + compound? Guess for mind first.")
+    st.info(f"Card {i+1}/20"); st.subheader(common); st.write("Guess scientific name + compound first.")
     if st.button("Show Answer"): st.session_state.show=True
     if st.session_state.show:
         st.success(f"{common} = {sci}"); st.write("Compound:",comp)
-        if "Dogonyaro" in common: st.write("Memory: Aza man, dogonyaro bitter like aza.")
     a,b=st.columns(2)
     with a:
         if st.button("Next Card"): st.session_state.card+=1; st.session_state.show=False; st.rerun()
@@ -181,11 +189,3 @@ else:
     st.header("Health Education"); st.warning("No diagnosis, no prescription.")
     t=st.selectbox("Topic",["Malaria","Lassa Fever","Diabetes","Hypertension","Cholera"])
     st.write({"Malaria":"Test before treatment, use net.","Lassa Fever":"Go hospital early.","Diabetes":"Check sugar, see doctor.","Hypertension":"Check BP, reduce salt.","Cholera":"ORS, clean water, hospital."}[t])
-
-
-
-
-
-
-
-
