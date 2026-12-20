@@ -1,14 +1,14 @@
 import streamlit as st, urllib.parse, urllib.request, json, re, html, datetime
 import pandas as pd
 from collections import Counter
-st.set_page_config(page_title="BIO v6.9", layout="wide")
+st.set_page_config(page_title="BIO v7.0", layout="wide")
 st.title("BIO - Bio Intelligent Oracle")
 st.write("Unveiling the Mystery of Life. Built in Nigeria, for the World")
 def show_table(df):
     df=df.copy(); df.index=range(1,len(df)+1); df.index.name="No"; st.dataframe(df)
-TIPS=["Plant when rain stable.","No dump waste for gutter.","Drink clean water.","Check BP weekly.","Protein na building block."]
+TIPS=["Search anything for Dashboard.","Plant when rain stable.","Drink clean water.","Check BP weekly.","Protein na building block."]
 def get_json(url):
-    req=urllib.request.Request(url,headers={"User-Agent":"BIO/6.9"})
+    req=urllib.request.Request(url,headers={"User-Agent":"BIO/7.0"})
     with urllib.request.urlopen(req,timeout=25) as r: return json.loads(r.read().decode())
 def clean(t): return re.sub(r"<[^>]+>","",html.unescape(t or "")).strip()
 @st.cache_data(ttl=3600)
@@ -30,67 +30,92 @@ def uniprot(name):
     for query in [f"{name} AND organism_id:9606",name]:
         data=get_json(f"https://rest.uniprot.org/uniprotkb/search?query={urllib.parse.quote(query)}&format=json&size=1&fields={fields}")
         if data["results"]: return data["results"][0]
+def show_protein(name):
+    r=uniprot(name); acc=r["primaryAccession"]; seq=r["sequence"]["value"]; length=r["sequence"]["length"]
+    pname=r["proteinDescription"]["recommendedName"]["fullName"]["value"]; gene=r.get("genes",[{}])[0].get("geneName",{}).get("value","Not listed")
+    func=next((c["texts"][0]["value"] for c in r.get("comments",[]) if c.get("commentType")=="FUNCTION"),"Not listed")
+    st.success(f"{pname} | {acc} | {length} aa | Gene {gene}")
+    show_table(pd.DataFrame({"Item":["Protein","Accession","Gene","Organism","Length","Function"],"Value":[pname,acc,gene,r["organism"]["scientificName"],str(length),func]}))
+    counts=Counter(seq); df=pd.DataFrame({"Amino Acid":list(counts.keys()),"Count":list(counts.values())}); df["Percent"]=round(df["Count"]/length*100,1)
+    show_table(df.sort_values("Count",ascending=False)); st.bar_chart(df.set_index("Amino Acid")["Count"],sort=False); st.code(seq[:200])
+    st.download_button("Download FASTA",f">{acc} {pname}\n{seq}\n",acc+".fasta")
 def bp_level(s,d): return "RED" if s>=140 or d>=90 else "YELLOW" if s>=130 or d>=85 else "GREEN"
 CROPS={"Maize":["April to June","75cm x 25cm","2 to 3 months","NPK + Urea","2 to 4 tonnes/hectare"],"Cassava":["March to October","100cm x 100cm","9 to 12 months","NPK low nitrogen","15 to 25 tonnes/hectare"],"Yam":["February to April","100cm x 100cm mound","7 to 9 months","NPK + organic manure","10 to 20 tonnes/hectare"],"Rice":["June to July","20cm x 20cm","3 to 4 months","NPK + Urea","3 to 5 tonnes/hectare"],"Tomato":["October to February","60cm x 45cm","2 to 3 months","NPK + calcium","15 to 30 tonnes/hectare"],"Beans":["July to August","60cm x 30cm","2 to 3 months","Low nitrogen","1 to 2 tonnes/hectare"]}
-PESTS={"Maize Fall Armyworm":["Leaf holes, caterpillar","Neem, hand pick, approved insecticide"],"Cassava Mosaic":["Yellow mosaic leaf","Clean stem, remove infected plant"],"Tomato Leaf Curl":["Curl leaf, whitefly","Control whitefly, remove infected plant"]}
+PESTS={"Maize Fall Armyworm":["Leaf holes, caterpillar","Neem, hand pick, approved insecticide"],"Cassava Mosaic":["Yellow mosaic leaf","Clean stem, remove infected plant"]}
 LIVESTOCK={"Goat":["PPR vaccine yearly","Grass, legume, concentrate"],"Chicken":["Newcastle, Gumboro","Starter, grower, layer feed"],"Cattle":["CBPP, FMD","Grass, hay, mineral lick"]}
-RAIN={"North":["May to September","Short rain, plant early maize, millet, sorghum"],"Middle Belt":["April to October","Good for maize, yam, cassava, rice"],"South":["March to November","Long rain, cassava, plantain, oil palm, vegetables"]}
-WASTE={"Plastic":["Recycle, reuse bottle, no burn","500 years"],"Food Waste":["Compost for farm manure","1 month"],"Paper":["Recycle, compost","2 to 5 months"],"Battery":["Hazardous, take to collection point","100 years"],"Glass":["Recycle, reuse","1 million years"]}
-ANS={"bp":"140/90 na high BP.","protein":"Protein na building block.","insulin":"Insulin control blood sugar.","maize":"Plant maize April to June, 75cm x 25cm.","rain":"Middle Belt rain April to October.","water":"Safe water pH 6.5 to 8.5, clear, no smell.","flood":"Clear gutter, no build for waterway, move to high ground.","pollution":"AQI 0 to 50 GREEN good air."}
-QUIZ=[("Safe water pH?",["6.5 to 8.5","1 to 2","12 to 14","0"],"6.5 to 8.5"),("Maize spacing?",["75cm x 25cm","10cm","2m","None"],"75cm x 25cm"),("Insulin work?",["Control blood sugar","Carry oxygen","Digest fat","Make bone"],"Control blood sugar"),("Plastic waste?",["Recycle","Burn for house","Throw gutter","Throw river"],"Recycle"),("High BP?",["140/90","90/60","100/70","110/75"],"140/90")]
+RAIN={"North":["May to September","Plant early maize, millet, sorghum"],"Middle Belt":["April to October","Good for maize, yam, cassava, rice"],"South":["March to November","Cassava, plantain, oil palm"]}
+WASTE={"Plastic":["Recycle, no burn","500 years"],"Food Waste":["Compost manure","1 month"],"Battery":["Hazardous collection","100 years"]}
+FOOD={"Beans":[347,21,0.5,60,"Folate, iron, fiber"],"Egg":[155,13,11,1,"Vitamin D, choline"],"Moringa Leaf":[64,9,1,8,"Vitamin A, C, calcium"],"Groundnut":[567,26,49,16,"Healthy fat, protein"],"Sweet Potato":[86,1.6,0.1,20,"Vitamin A, fiber"],"Fish":[206,22,12,0,"Omega 3, protein"]}
+MICROBE={"Plasmodium":["Parasite","Malaria","Mosquito bite, test before treatment"],"E. coli":["Bacteria","Diarrhea, UTI","Clean water, hand wash"],"HIV":["Virus","AIDS","Test, ARV treatment"],"Candida":["Fungus","Thrush","Keep dry, antifungal if doctor advice"],"TB Bacteria":["Bacteria","Tuberculosis","Cough 2 weeks, test clinic"]}
+BIO_DIVERSITY={"Moringa":["Plant","Nigeria wide","Food, medicine, nutrition"],"Neem":["Plant","North and Middle Belt","Pesticide, medicine"],"African Elephant":["Animal","Yankari, protected area","Endangered, protect habitat"],"Pangolin":["Animal","Forest Nigeria","Endangered, no hunt"],"Baobab":["Plant","North Nigeria","Fruit, vitamin C"]}
+ANS={"bp":"140/90 na high BP.","protein":"Protein na building block.","insulin":"Insulin control blood sugar.","maize":"Plant maize April to June, 75cm x 25cm.","rain":"Middle Belt rain April to October.","water":"Safe water pH 6.5 to 8.5.","beans":"Beans get 21g protein per 100g.","malaria":"Malaria na Plasmodium, test before treatment."}
+QUIZ=[("Beans protein?",["21g","1g","50g","0g"],"21g"),("Safe water pH?",["6.5 to 8.5","1 to 2","12 to 14","0"],"6.5 to 8.5"),("Maize spacing?",["75cm x 25cm","10cm","2m","None"],"75cm x 25cm"),("Malaria cause?",["Plasmodium","E. coli","Candida","HIV"],"Plasmodium"),("High BP?",["140/90","90/60","100/70","110/75"],"140/90")]
 PLANTS=[["Moringa oleifera","Moringa","Quercetin"],["Azadirachta indica","Neem","Azadirachtin"],["Curcuma longa","Turmeric","Curcumin"],["Hibiscus sabdariffa","Zobo","Cyanidin"]]
 DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"]
-menu=st.sidebar.selectbox("Menu",["Dashboard","Environment Intelligence","Agriculture Intelligence","Protein Intelligence","BP Weekly Tracker","Symptom Diary Tracker","Clinic Appointment Tracker","Weight & Waist Tracker","Medicine Reminder Tracker","Habit Streak Tracker","Weekly BIO Tracker","Daily BIO Score","Food Plate Checker","Sleep Checker","Exercise Checker","Water Checker","Mood Checker","Health Passport","Sugar Checker","Emergency Checker","Period Calculator","Malaria Checker","ORS Checker","MUAC Checker","Immunization Tracker","Pregnancy Calculator","Fever Checker","Genotype Checker","Share BIO","Ask BIO","Quiz","BMI Calculator","BP Checker","Compound","Papers","African Plants","Feedback","About BIO"])
+menu=st.sidebar.selectbox("Menu",["Dashboard","Food Intelligence","Microbe Intelligence","Biodiversity","Environment Intelligence","Agriculture Intelligence","Protein Intelligence","BP Weekly Tracker","Symptom Diary Tracker","Clinic Appointment Tracker","Weight & Waist Tracker","Medicine Reminder Tracker","Habit Streak Tracker","Weekly BIO Tracker","Daily BIO Score","Food Plate Checker","Sleep Checker","Exercise Checker","Water Checker","Mood Checker","Health Passport","Sugar Checker","Emergency Checker","Period Calculator","Malaria Checker","ORS Checker","MUAC Checker","Immunization Tracker","Pregnancy Calculator","Fever Checker","Genotype Checker","Share BIO","Ask BIO","Quiz","BMI Calculator","BP Checker","Compound","Papers","African Plants","Feedback","About BIO"])
 if menu=="Dashboard":
-    st.success("BIO v6.9 Environment Intelligence don land!")
+    st.success("BIO v7.0 Big Dashboard don land!")
     st.info("Daily BIO Tip: "+TIPS[datetime.date.today().timetuple().tm_yday%len(TIPS)])
-    a,b,c,d=st.columns(4); a.metric("Environment","Rain + Water"); b.metric("Agriculture","Crop"); c.metric("Protein","UniProt"); d.metric("Version","6.9")
-    show_table(pd.DataFrame({"Sector":["Environment","Agriculture","Protein","Human Health"],"Status":["Live v6.9","Live","Live","Live"]}))
+    a,b,c,d=st.columns(4); a.metric("Health","Live"); b.metric("Agriculture","Live"); c.metric("Environment","Live"); d.metric("Version","7.0")
+    a,b,c,d=st.columns(4); a.metric("Protein","UniProt"); b.metric("Food","Nutrition"); c.metric("Microbe","Live"); d.metric("Biodiversity","Live")
+    show_table(pd.DataFrame({"Sector":["Human Health","Protein","Agriculture","Environment","Food","Microbe","Biodiversity"],"Status":["Live","Live","Live","Live","Live v7.0","Live v7.0","Live v7.0"]}))
+    st.subheader("Universal BIO Search")
+    q=st.text_input("Search Anything","insulin")
+    if st.button("Search BIO"):
+        key=q.strip().lower()
+        try:
+            if key.title() in CROPS:
+                s=CROPS[key.title()]; st.success(key.title()); show_table(pd.DataFrame({"Item":["Crop","Season","Spacing","Harvest","Fertilizer","Yield"],"Result":[key.title()]+s}))
+            elif key.title() in FOOD:
+                f=FOOD[key.title()]; st.success(key.title()); show_table(pd.DataFrame({"Item":["Food","Calories","Protein g","Fat g","Carb g","Benefit"],"Result":[key.title()]+[str(x) for x in f]}))
+            elif key in ANS: st.success(ANS[key])
+            else: show_protein(q)
+            st.balloons()
+        except Exception:
+            show_papers(q)
+elif menu=="Food Intelligence":
+    food=st.selectbox("Food",list(FOOD.keys())); grams=st.number_input("Grams",10,1000,100,step=10)
+    if st.button("Check Food"):
+        cal,protein,fat,carb,benefit=FOOD[food]; factor=grams/100
+        st.success(f"{food} {grams}g Protein {protein*factor:.1f}g")
+        show_table(pd.DataFrame({"Item":["Food","Amount","Calories","Protein","Fat","Carb","Benefit"],"Result":[food,f"{grams}g",f"{cal*factor:.0f}",f"{protein*factor:.1f}g",f"{fat*factor:.1f}g",f"{carb*factor:.1f}g",benefit]}))
+        df=pd.DataFrame({"Nutrient":["Protein","Fat","Carb"],"Grams":[protein*factor,fat*factor,carb*factor]})
+        st.bar_chart(df.set_index("Nutrient")["Grams"],sort=False); st.balloons()
+elif menu=="Microbe Intelligence":
+    microbe=st.selectbox("Microbe",list(MICROBE.keys()))
+    if st.button("Check Microbe"):
+        kind,disease,advice=MICROBE[microbe]; st.warning(microbe)
+        show_table(pd.DataFrame({"Item":["Microbe","Type","Disease","Advice"],"Result":[microbe,kind,disease,advice]}))
+elif menu=="Biodiversity":
+    species=st.selectbox("Species",list(BIO_DIVERSITY.keys()))
+    if st.button("Check Species"):
+        kind,place,use=BIO_DIVERSITY[species]; st.success(species)
+        show_table(pd.DataFrame({"Item":["Species","Type","Where","Use / Protection"],"Result":[species,kind,place,use]}))
 elif menu=="Environment Intelligence":
-    st.header("Environment Intelligence")
-    tool=st.selectbox("Environment Tool",["Weather & Rain Checker","Water Quality Checker","Air Pollution Checker","Waste & Recycling","Climate & Flood Checker"])
+    tool=st.selectbox("Tool",["Weather & Rain Checker","Water Quality Checker","Air Pollution Checker","Waste & Recycling","Climate & Flood Checker"])
     if tool=="Weather & Rain Checker":
-        region=st.selectbox("Region",list(RAIN.keys()),index=1); month=st.selectbox("Month",["January","February","March","April","May","June","July","August","September","October","November","December"],index=5)
-        if st.button("Check Rain"):
-            season,advice=RAIN[region]; st.success(f"{region}: Rain {season}")
-            show_table(pd.DataFrame({"Item":["Region","Month","Rain Season","Farm Advice"],"Result":[region,month,season,advice]}))
-            msg=f"BIO Environment {region} Rain {season} {advice}\nhttps://miracle-bio-app.streamlit.app/"
-            st.code(msg); st.write("Share: https://wa.me/?text="+urllib.parse.quote(msg)); st.balloons()
+        region=st.selectbox("Region",list(RAIN.keys()),index=1)
+        if st.button("Check Rain"): show_table(pd.DataFrame({"Item":["Region","Rain Season","Advice"],"Result":[region]+RAIN[region]}))
     elif tool=="Water Quality Checker":
-        ph=st.number_input("Water pH",3.0,10.0,7.0,step=0.1); clarity=st.selectbox("Clarity",["Clear","Small cloudy","Very dirty"]); smell=st.selectbox("Smell",["No smell","Small smell","Bad smell"])
-        if st.button("Check Water Quality"):
-            score=(40 if 6.5<=ph<=8.5 else 15)+(30 if clarity=="Clear" else 15 if clarity=="Small cloudy" else 0)+(30 if smell=="No smell" else 15 if smell=="Small smell" else 0)
-            level="GREEN Safe" if score>=80 else "YELLOW Treat first" if score>=50 else "RED No drink"
-            st.success(f"Water Score {score}/100 {level}")
-            show_table(pd.DataFrame({"Item":["pH","Clarity","Smell","Score","Level","Advice"],"Result":[str(ph),clarity,smell,f"{score}/100",level,"Boil or filter before drink" if score<80 else "Water look safe, still store clean"]}))
+        ph=st.number_input("pH",3.0,10.0,7.0,step=0.1)
+        if st.button("Check Water Quality"): st.success(f"pH {ph} {'GREEN Safe' if 6.5<=ph<=8.5 else 'YELLOW Treat'}")
     elif tool=="Air Pollution Checker":
         aqi=st.number_input("AQI",0,500,45)
-        if st.button("Check Air"):
-            level="GREEN Good" if aqi<=50 else "YELLOW Moderate" if aqi<=100 else "ORANGE Unhealthy small" if aqi<=150 else "RED Unhealthy"
-            st.success(f"AQI {aqi} {level}")
-            show_table(pd.DataFrame({"Item":["AQI","Level","Advice"],"Result":[str(aqi),level,"Normal activity" if aqi<=100 else "Reduce outdoor exercise, wear mask"]}))
+        if st.button("Check Air"): st.success(f"AQI {aqi} {'GREEN' if aqi<=50 else 'YELLOW' if aqi<=100 else 'RED'}")
     elif tool=="Waste & Recycling":
-        waste=st.selectbox("Waste Type",list(WASTE.keys()))
-        if st.button("Check Waste"):
-            advice,decay=WASTE[waste]; st.success(waste)
-            show_table(pd.DataFrame({"Item":["Waste","Advice","Decay Time"],"Result":[waste,advice,decay]}))
+        waste=st.selectbox("Waste",list(WASTE.keys()))
+        if st.button("Check Waste"): show_table(pd.DataFrame({"Item":["Waste","Advice","Decay"],"Result":[waste]+WASTE[waste]}))
     else:
-        area=st.selectbox("Area Type",["High ground","Low land","Near river","Blocked gutter area"]); rain=st.selectbox("Rain Level",["Small rain","Heavy rain","Very heavy rain"])
-        if st.button("Check Flood Risk"):
-            risk=20+(30 if area in ["Low land","Near river"] else 20 if area=="Blocked gutter area" else 0)+(30 if rain=="Very heavy rain" else 15 if rain=="Heavy rain" else 0)
-            level="RED High risk" if risk>=70 else "YELLOW Medium risk" if risk>=45 else "GREEN Low risk"
-            st.warning(f"Flood Risk {risk}/100 {level}")
-            show_table(pd.DataFrame({"Item":["Area","Rain","Risk Score","Level","Advice"],"Result":[area,rain,f"{risk}/100",level,"Clear gutter, move valuables high, no waka for flood water"]}))
+        area=st.selectbox("Area",["High ground","Low land","Near river"])
+        if st.button("Check Flood Risk"): st.warning(area+" flood advice: clear gutter, move high")
 elif menu=="Agriculture Intelligence":
     tool=st.selectbox("Farm Tool",["Crop Checker","Soil Checker","Pest & Disease","Livestock Checker","Farm Calculator"])
     if tool=="Crop Checker":
         crop=st.selectbox("Crop",list(CROPS.keys()))
-        if st.button("Check Crop"):
-            s=CROPS[crop]; st.success(f"{crop}: {s[0]}")
-            show_table(pd.DataFrame({"Item":["Crop","Planting Season","Spacing","Harvest Time","Fertilizer","Expected Yield"],"Result":[crop]+s}))
+        if st.button("Check Crop"): show_table(pd.DataFrame({"Item":["Crop","Season","Spacing","Harvest","Fertilizer","Yield"],"Result":[crop]+CROPS[crop]}))
     elif tool=="Soil Checker":
         ph=st.number_input("Soil pH",3.0,10.0,6.5,step=0.1)
-        if st.button("Check Soil"): st.success(f"pH {ph} {'GREEN Good' if 6<=ph<=7 else 'YELLOW/RED Manage'}")
+        if st.button("Check Soil"): st.success(f"pH {ph}")
     elif tool=="Pest & Disease":
         pest=st.selectbox("Pest",list(PESTS.keys()))
         if st.button("Check Pest"): show_table(pd.DataFrame({"Item":["Problem","Sign","Control"],"Result":[pest]+PESTS[pest]}))
@@ -104,15 +129,7 @@ elif menu=="Agriculture Intelligence":
 elif menu=="Protein Intelligence":
     name=st.text_input("Protein Name","Insulin")
     if st.button("Search Protein"):
-        try:
-            r=uniprot(name); acc=r["primaryAccession"]; seq=r["sequence"]["value"]; length=r["sequence"]["length"]
-            pname=r["proteinDescription"]["recommendedName"]["fullName"]["value"]; gene=r.get("genes",[{}])[0].get("geneName",{}).get("value","Not listed")
-            func=next((c["texts"][0]["value"] for c in r.get("comments",[]) if c.get("commentType")=="FUNCTION"),"Not listed")
-            st.success(f"{pname} | {acc} | {length} aa | Gene {gene}")
-            show_table(pd.DataFrame({"Item":["Protein","Accession","Gene","Organism","Length","Function"],"Value":[pname,acc,gene,r["organism"]["scientificName"],str(length),func]}))
-            counts=Counter(seq); df=pd.DataFrame({"Amino Acid":list(counts.keys()),"Count":list(counts.values())}); df["Percent"]=round(df["Count"]/length*100,1)
-            show_table(df.sort_values("Count",ascending=False)); st.bar_chart(df.set_index("Amino Acid")["Count"],sort=False); st.code(seq[:200])
-            st.download_button("Download FASTA",f">{acc} {pname}\n{seq}\n",acc+".fasta")
+        try: show_protein(name)
         except Exception as e: st.error("Protein no found. "+str(e))
 elif menu=="BP Weekly Tracker":
     defaults=[(128,84),(125,82),(122,80),(124,81),(120,79),(118,78),(119,78)]; readings=[]
@@ -124,7 +141,7 @@ elif menu=="BP Weekly Tracker":
 elif menu=="Symptom Diary Tracker":
     symptom=st.selectbox("Symptom",["Headache","Body Pain","Cough"]); scores=[st.slider(f"{day} Severity",0,10,[8,7,6,5,4,3,2][i]) for i,day in enumerate(DAYS)]
     if st.button("Check Symptom Diary"):
-        df=pd.DataFrame({"Day":DAYS,"Severity":scores}); st.success(f"{symptom} {round(sum(scores)/7,1)}"); show_table(df); st.line_chart(df.set_index("Day")["Severity"])
+        df=pd.DataFrame({"Day":DAYS,"Severity":scores}); show_table(df); st.line_chart(df.set_index("Day")["Severity"])
 elif menu=="Clinic Appointment Tracker":
     appt=st.date_input("Appointment",value=datetime.date.today()+datetime.timedelta(days=3))
     if st.button("Check Appointment"): st.success(f"{(appt-datetime.date.today()).days} days remain")
@@ -197,9 +214,9 @@ elif menu=="Genotype Checker":
         combos=["".join(sorted(a+b)) for a in f for b in m]
         show_table(pd.DataFrame({"Genotype":["AA","AS","SS"],"Chance %":[combos.count(g)*25 for g in ["AA","AS","SS"]]}))
 elif menu=="Share BIO":
-    msg="BIO v6.9 Environment + Agriculture + Protein + Health\nhttps://miracle-bio-app.streamlit.app/"; st.code(msg); st.write("https://wa.me/?text="+urllib.parse.quote(msg))
+    msg="BIO v7.0 Health + Agriculture + Environment + Protein + Food\nhttps://miracle-bio-app.streamlit.app/"; st.code(msg); st.write("https://wa.me/?text="+urllib.parse.quote(msg))
 elif menu=="Ask BIO":
-    q=st.text_input("Question","safe water ph")
+    q=st.text_input("Question","beans protein")
     if st.button("Ask"):
         ans=next((v for k,v in ANS.items() if k in q.lower()),None); st.success(ans) if ans else show_papers(q)
 elif menu=="Quiz":
@@ -219,10 +236,10 @@ elif menu=="Compound":
     name=st.text_input("Compound","Quercetin")
     if st.button("Search"): show_compound(name)
 elif menu=="Papers":
-    q=st.text_input("Topic","flood climate Nigeria")
+    q=st.text_input("Topic","food nutrition Nigeria")
     if st.button("Search"): show_papers(q)
 elif menu=="African Plants": show_table(pd.DataFrame(PLANTS,columns=["Plant","Common","Compound"]))
 elif menu=="Feedback":
     name=st.text_input("Name","My King")
     if st.button("Submit Feedback"): st.success("Thank you "+name); st.balloons()
-else: st.success("BIO v6.9 Health + Protein + Agriculture + Environment. Built in Nigeria, for the World")
+else: st.success("BIO v7.0 Health + Protein + Agriculture + Environment + Food + Microbe + Biodiversity. Built in Nigeria, for the World")
