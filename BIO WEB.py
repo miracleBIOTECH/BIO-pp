@@ -1,11 +1,11 @@
 import streamlit as st, urllib.parse, urllib.request, json, re, html, datetime
 import pandas as pd
-st.set_page_config(page_title="BIO v4.4", layout="wide")
+st.set_page_config(page_title="BIO v4.5", layout="wide")
 st.title("BIO - Bio Intelligent Oracle")
 st.write("Unveiling the Mystery of Life. Built in Nigeria, for the World")
-TIPS=["Fever 38C+ test malaria.","Fasting sugar below 100.","BP below 120/80.","Sleep 7-9 hours.","Know genotype AA AS SS.","Know blood group.","70kg water 2.3 litres."]
+TIPS=["Antenatal early save mama pikin.","Fever 38C test malaria.","Fasting sugar below 100.","BP below 120/80.","Know genotype AA AS SS.","Sleep under mosquito net.","70kg water 2.3 litres."]
 def get_json(url):
-    req=urllib.request.Request(url,headers={"User-Agent":"BIO/4.4"})
+    req=urllib.request.Request(url,headers={"User-Agent":"BIO/4.5"})
     with urllib.request.urlopen(req,timeout=25) as r: return json.loads(r.read().decode())
 def clean(t): return re.sub(r"<[^>]+>","",html.unescape(t or "")).strip()
 @st.cache_data(ttl=3600)
@@ -28,50 +28,53 @@ def show_compound(name):
 def papers(q): return get_json(f"https://www.ebi.ac.uk/europepmc/webservices/rest/search?query={urllib.parse.quote(q)}&format=json&pageSize=10")["resultList"]["result"]
 def show_papers(q):
     for r in papers(q): st.subheader(clean(r.get("title"))); st.write(clean(r.get("authorString")),r.get("pubYear",""))
-ANS={"malaria":"Fever test malaria first.","fever":"38C na fever. Test malaria.","temperature":"Normal 36.5-37.5C fever 38C+.","genotype":"AA AS SS.","blood":"O- universal donor.","diabetes":"Fasting sugar below 100.","hypertension":"BP below 120/80.","bmi":"BMI 18.5-24.9."}
+ANS={"pregnancy":"Due date LMP + 280 days. Antenatal early.","malaria":"Fever test malaria.","fever":"38C fever.","genotype":"AA AS SS.","blood":"O- universal donor.","diabetes":"Fasting sugar below 100.","hypertension":"BP below 120/80."}
 QUIZ1=[("Malaria?",["Bacteria","Plasmodium parasite","Virus","Fungus"],"Plasmodium parasite"),("DNA A?",["G","C","T","A"],"T"),("Quercetin?",["Moringa","Rice","Yam","Maize"],"Moringa"),("Cholera?",["Dehydration","Hair","Blind","Cough"],"Dehydration"),("Insulin?",["Blood sugar","BP","Temp","Breath"],"Blood sugar")]
-QUIZ5=[("Fever from?",["36C","38C","35C","40C only"],"38C"),("BP?",["140/90","120/80","180/120","160/100"],"120/80"),("Fasting sugar?",["200","100 mg/dL","300","50"],"100 mg/dL"),("O-?",["Universal donor","No","Only AB","Only O+"],"Universal donor"),("BMI?",["10-15","18.5-24.9","30-35","40-45"],"18.5-24.9")]
+QUIZ5=[("Pregnancy weeks?",["20","40 weeks","10","60"],"40 weeks"),("Fever?",["36C","38C","35C","40C only"],"38C"),("Fasting sugar?",["200","100 mg/dL","300","50"],"100 mg/dL"),("O-?",["Universal donor","No","Only AB","Only O+"],"Universal donor"),("BMI?",["10-15","18.5-24.9","30-35","40-45"],"18.5-24.9")]
 PLANTS=[["Moringa oleifera","Moringa","Quercetin"],["Azadirachta indica","Neem","Azadirachtin"],["Curcuma longa","Turmeric","Curcumin"],["Hibiscus sabdariffa","Zobo","Cyanidin"]]
 RECEIVE={"O-":["O-"],"O+":["O-","O+"],"A-":["O-","A-"],"A+":["O-","O+","A-","A+"],"B-":["O-","B-"],"B+":["O-","O+","B-","B+"],"AB-":["O-","A-","B-","AB-"],"AB+":["O-","O+","A-","A+","B-","B+","AB-","AB+"]}
-menu=st.sidebar.selectbox("Menu",["Dashboard","Fever Checker","Sugar Checker","Blood Group Checker","Genotype Checker","Health Score","Share BIO","Ask BIO","Quiz","BMI Calculator","BP Checker","Water Calculator","Compound","Compare","Protein","Papers","African Plants","Feedback","About BIO"])
+menu=st.sidebar.selectbox("Menu",["Dashboard","Pregnancy Calculator","Fever Checker","Sugar Checker","Blood Group Checker","Genotype Checker","Health Score","Share BIO","Ask BIO","Quiz","BMI Calculator","BP Checker","Water Calculator","Compound","Compare","Protein","Papers","African Plants","Feedback","About BIO"])
 if menu=="Dashboard":
-    st.success("BIO v4.4 Fever Checker don land!")
+    st.success("BIO v4.5 Pregnancy Calculator don land!")
     st.info("Daily Health Tip: "+TIPS[datetime.date.today().timetuple().tm_yday%len(TIPS)])
-    a,b,c,d=st.columns(4); a.metric("Fever","38C+"); b.metric("Sugar","mg/dL"); c.metric("Genotype","AA AS SS"); d.metric("Version","4.4")
+    a,b,c,d=st.columns(4); a.metric("Pregnancy","40 weeks"); b.metric("Fever","38C+"); c.metric("Sugar","mg/dL"); d.metric("Version","4.5")
     st.code("https://miracle-bio-app.streamlit.app/")
+elif menu=="Pregnancy Calculator":
+    st.header("Pregnancy Due Date Calculator")
+    st.info("Enter first day of last period (LMP). Education only, ultrasound/clinic fit adjust date.")
+    lmp=st.date_input("First Day of Last Period (LMP)",value=datetime.date.today()-datetime.timedelta(days=84))
+    if st.button("Calculate Due Date"):
+        due=lmp+datetime.timedelta(days=280)
+        days=(datetime.date.today()-lmp).days
+        weeks=days//7; extra=days%7
+        trimester="Trimester 1" if weeks<14 else "Trimester 2" if weeks<28 else "Trimester 3"
+        remain=(due-datetime.date.today()).days
+        st.success(f"Due Date: {due.strftime('%d %B %Y')}")
+        a,b,c=st.columns(3); a.metric("Pregnant",f"{weeks} weeks {extra} days"); b.metric("Trimester",trimester); c.metric("Days Remaining",remain)
+        st.progress(min(max(days/280,0),1))
+        if weeks<0: st.warning("LMP date dey future, check date My King.")
+        elif weeks<14: st.info("Trimester 1: start antenatal, folic acid as doctor direct, avoid alcohol/smoking, sleep under net.")
+        elif weeks<28: st.info("Trimester 2: antenatal, check BP/sugar/blood, baby movement go start, eat iron food.")
+        elif weeks<=42: st.info("Trimester 3: prepare hospital bag, watch baby movement, plan transport money, antenatal close close.")
+        else: st.warning("Pass 42 weeks: go hospital today for check.")
+        st.error("Danger signs: bleeding, severe headache, blur vision, swelling face/hand, baby no move, water break, convulsion = hospital sharp.")
+        msg=f"BIO Pregnancy: {weeks} weeks {extra} days {trimester} Due {due.strftime('%d %B %Y')}\nhttps://miracle-bio-app.streamlit.app/"
+        st.code(msg); st.write("Share: https://wa.me/?text="+urllib.parse.quote(msg))
+        st.download_button("Download Pregnancy Result",msg,"BIO_Pregnancy.txt")
 elif menu=="Fever Checker":
-    st.header("Fever / Temperature Checker")
-    unit=st.selectbox("Unit",["Celsius C","Fahrenheit F"])
-    value=st.number_input("Temperature",30.0,115.0,38.5 if unit.startswith("C") else 101.3)
-    age=st.selectbox("Person",["Adult","Pikin under 5","Baby under 3 months"])
+    unit=st.selectbox("Unit",["Celsius C","Fahrenheit F"]); value=st.number_input("Temperature",30.0,115.0,38.5)
     if st.button("Check Fever"):
         c=value if unit.startswith("C") else (value-32)*5/9
-        f=c*9/5+32
-        result="Low temperature" if c<36 else "Normal" if c<=37.5 else "Small rise" if c<38 else "Fever" if c<39.5 else "High Fever"
-        st.success(f"Temperature: {c:.1f}C = {f:.1f}F")
-        a,b=st.columns(2); a.metric("Result",result); b.metric("Fahrenheit",f"{f:.1f}F")
-        if result=="Normal": st.info("Body temperature normal My King.")
-        elif result=="Small rise": st.warning("Body dey warm small. Rest, drink water, check again. If e reach 38, test malaria.")
-        elif result=="Fever": st.warning("Na fever. For Nigeria test malaria first before treatment. Drink water, paracetamol as directed, see health worker if e no reduce 2 days.")
-        elif result=="High Fever": st.error("High fever danger. Go hospital sharp, test malaria, no wait.")
-        else: st.warning("Temperature low. Warm body, if person weak/confused go hospital.")
-        if age=="Baby under 3 months" and c>=38: st.error("Baby under 3 months + fever 38C = hospital immediately!")
-        if age=="Pikin under 5" and c>=38: st.warning("Pikin fever: malaria test today, watch danger signs.")
-        st.info("Danger signs: convulsion, no fit drink/breastfeed, vomit everything, stiff neck, hard breathing, unconscious = hospital sharp.")
-        st.dataframe(pd.DataFrame({"Celsius":["36.5-37.5","37.6-37.9","38.0-39.4","39.5+"],"Meaning":["Normal","Small rise","Fever","High fever"]}))
-        msg=f"BIO Fever: {c:.1f}C ({f:.1f}F) {result} {age}\nhttps://miracle-bio-app.streamlit.app/"
-        st.code(msg); st.write("Share: https://wa.me/?text="+urllib.parse.quote(msg))
-        st.download_button("Download Fever Result",msg,"BIO_Fever.txt")
+        result="Normal" if c<=37.5 else "Small rise" if c<38 else "Fever" if c<39.5 else "High Fever"
+        st.success(f"{c:.1f}C = {c*9/5+32:.1f}F {result}")
 elif menu=="Sugar Checker":
-    test=st.selectbox("Test",["Fasting","Random"]); unit=st.selectbox("Unit",["mg/dL","mmol/L"]); value=st.number_input("Sugar",1.0,600.0,90.0)
+    test=st.selectbox("Test",["Fasting","Random"]); value=st.number_input("Sugar mg/dL",1.0,600.0,90.0)
     if st.button("Check Sugar"):
-        mg=value if unit=="mg/dL" else value*18.018
-        result=("Normal" if mg<100 else "Prediabetes range" if mg<126 else "Diabetes range") if test=="Fasting" else ("Normal range" if mg<140 else "High range" if mg<200 else "Diabetes range")
-        st.success(f"{mg:.0f} mg/dL = {mg/18.018:.1f} mmol/L {result}")
+        result=("Normal" if value<100 else "Prediabetes range" if value<126 else "Diabetes range") if test=="Fasting" else ("Normal range" if value<140 else "High range" if value<200 else "Diabetes range")
+        st.success(f"{value:.0f} mg/dL = {value/18.018:.1f} mmol/L {result}")
 elif menu=="Blood Group Checker":
     group=st.selectbox("Blood Group",list(RECEIVE.keys()),index=1)
-    if st.button("Check Blood Group"):
-        st.success(f"{group} Receive: {', '.join(RECEIVE[group])} | Give: {', '.join([g for g in RECEIVE if group in RECEIVE[g]])}")
+    if st.button("Check Blood Group"): st.success(f"{group} Receive: {', '.join(RECEIVE[group])} | Give: {', '.join([g for g in RECEIVE if group in RECEIVE[g]])}")
 elif menu=="Genotype Checker":
     father=st.selectbox("Father",["AA","AS","SS"],index=1); mother=st.selectbox("Mother",["AA","AS","SS"],index=1)
     if st.button("Check Genotype"):
@@ -87,9 +90,9 @@ elif menu=="Health Score":
         st.success(f"Health Score: {total}/100"); st.progress(total/100)
         if total>=85: st.balloons()
 elif menu=="Share BIO":
-    msg="BIO v4.4 Fever + Sugar + Blood + Genotype\nhttps://miracle-bio-app.streamlit.app/"; st.code(msg); st.write("https://wa.me/?text="+urllib.parse.quote(msg))
+    msg="BIO v4.5 Pregnancy + Fever + Sugar\nhttps://miracle-bio-app.streamlit.app/"; st.code(msg); st.write("https://wa.me/?text="+urllib.parse.quote(msg))
 elif menu=="Ask BIO":
-    lang=st.selectbox("Language",["Pidgin","Hausa","English","Yoruba","Igbo"]); q=st.text_input("Question","wetin be fever")
+    lang=st.selectbox("Language",["Pidgin","Hausa","English","Yoruba","Igbo"]); q=st.text_input("Question","wetin be pregnancy due date")
     if st.button("Ask"):
         ans=next((v for k,v in ANS.items() if k in q.lower()),None); st.success(ans) if ans else show_papers(q)
 elif menu=="Quiz":
@@ -120,10 +123,10 @@ elif menu=="Protein":
         url=f"https://rest.uniprot.org/uniprotkb/search?query={urllib.parse.quote(q)}&size=5&format=json&fields=accession,sequence"
         for r in get_json(url)["results"]: st.subheader(r["primaryAccession"]); st.code(r.get("sequence",{}).get("value",""))
 elif menu=="Papers":
-    q=st.text_input("Topic","malaria fever Nigeria")
+    q=st.text_input("Topic","pregnancy Nigeria")
     if st.button("Search"): show_papers(q)
 elif menu=="African Plants": st.dataframe(pd.DataFrame(PLANTS,columns=["Plant","Common","Compound"]))
 elif menu=="Feedback":
     name=st.text_input("Name","My King")
     if st.button("Submit Feedback"): st.success("Thank you "+name); st.balloons()
-else: st.success("BIO v4.4 Built in Nigeria, for the World")
+else: st.success("BIO v4.5 Built in Nigeria, for the World")
