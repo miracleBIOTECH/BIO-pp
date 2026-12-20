@@ -1,13 +1,14 @@
 import streamlit as st, urllib.parse, urllib.request, json, re, html, datetime
 import pandas as pd
-st.set_page_config(page_title="BIO v6.6", layout="wide")
+from collections import Counter
+st.set_page_config(page_title="BIO v6.7", layout="wide")
 st.title("BIO - Bio Intelligent Oracle")
 st.write("Unveiling the Mystery of Life. Built in Nigeria, for the World")
 def show_table(df):
     df=df.copy(); df.index=range(1,len(df)+1); df.index.name="No"; st.dataframe(df)
-TIPS=["Check BP weekly.","Track symptom daily.","No miss clinic.","Take medicine on time.","Reduce salt small.","Waka 30 minutes."]
+TIPS=["Check BP weekly.","Protein na building block of life.","Track symptom daily.","No miss clinic.","Take medicine on time.","Reduce salt small."]
 def get_json(url):
-    req=urllib.request.Request(url,headers={"User-Agent":"BIO/6.6"})
+    req=urllib.request.Request(url,headers={"User-Agent":"BIO/6.7"})
     with urllib.request.urlopen(req,timeout=25) as r: return json.loads(r.read().decode())
 def clean(t): return re.sub(r"<[^>]+>","",html.unescape(t or "")).strip()
 @st.cache_data(ttl=3600)
@@ -23,70 +24,84 @@ def show_compound(name):
 def papers(q): return get_json(f"https://www.ebi.ac.uk/europepmc/webservices/rest/search?query={urllib.parse.quote(q)}&format=json&pageSize=10")["resultList"]["result"]
 def show_papers(q):
     for r in papers(q): st.subheader(clean(r.get("title"))); st.write(clean(r.get("authorString")),r.get("pubYear",""))
-def bp_level(s,d):
-    return "RED" if s>=140 or d>=90 else "YELLOW" if s>=130 or d>=85 else "GREEN"
-ANS={"bp":"Normal below 120/80, 140/90 na high.","symptom":"Track am daily, if e worse go clinic.","appointment":"Carry card, result, medicine list.","weight":"Check same time weekly.","medicine":"Take as doctor prescribe.","salt":"Reduce salt, maggi, processed food."}
-QUIZ=[("High BP start?",["140/90","90/60","100/70","110/75"],"140/90"),("Symptom worse?",["Go clinic","Ignore am","Double medicine","Hide am"],"Go clinic"),("Medicine rule?",["Take as prescribed","Skip when better","Double dose","Share friend own"],"Take as prescribed"),("Better plate?",["Half vegetable","Full rice","Only meat","Soda"],"Half vegetable"),("Malaria?",["Plasmodium","Bacteria","Virus","Fungus"],"Plasmodium")]
+@st.cache_data(ttl=3600)
+def uniprot(name):
+    q=urllib.parse.quote(f"{name} AND organism_id:9606")
+    fields="accession,id,protein_name,gene_names,organism_name,length,mass,cc_function,sequence"
+    data=get_json(f"https://rest.uniprot.org/uniprotkb/search?query={q}&format=json&size=1&fields={fields}")
+    if not data["results"]:
+        q=urllib.parse.quote(name)
+        data=get_json(f"https://rest.uniprot.org/uniprotkb/search?query={q}&format=json&size=1&fields={fields}")
+    return data["results"][0]
+def bp_level(s,d): return "RED" if s>=140 or d>=90 else "YELLOW" if s>=130 or d>=85 else "GREEN"
+ANS={"bp":"Normal below 120/80, 140/90 na high.","protein":"Protein na building block, example insulin and hemoglobin.","insulin":"Insulin na protein hormone wey control blood sugar.","symptom":"Track am daily, if e worse go clinic.","medicine":"Take as doctor prescribe.","salt":"Reduce salt, maggi, processed food."}
+QUIZ=[("Insulin work?",["Control blood sugar","Carry oxygen","Digest fat","Make bone"],"Control blood sugar"),("Hemoglobin work?",["Carry oxygen","Control sugar","Make hair","Digest food"],"Carry oxygen"),("High BP start?",["140/90","90/60","100/70","110/75"],"140/90"),("Medicine rule?",["Take as prescribed","Skip when better","Double dose","Share friend own"],"Take as prescribed"),("Malaria?",["Plasmodium","Bacteria","Virus","Fungus"],"Plasmodium")]
 PLANTS=[["Moringa oleifera","Moringa","Quercetin"],["Azadirachta indica","Neem","Azadirachtin"],["Curcuma longa","Turmeric","Curcumin"],["Hibiscus sabdariffa","Zobo","Cyanidin"]]
 DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"]
-menu=st.sidebar.selectbox("Menu",["Dashboard","BP Weekly Tracker","Symptom Diary Tracker","Clinic Appointment Tracker","Weight & Waist Tracker","Medicine Reminder Tracker","Habit Streak Tracker","Weekly BIO Tracker","Daily BIO Score","Food Plate Checker","Sleep Checker","Exercise Checker","Water Checker","Mood Checker","Health Passport","Sugar Checker","Emergency Checker","Period Calculator","Malaria Checker","ORS Checker","MUAC Checker","Immunization Tracker","Pregnancy Calculator","Fever Checker","Genotype Checker","Share BIO","Ask BIO","Quiz","BMI Calculator","BP Checker","Compound","Papers","African Plants","Feedback","About BIO"])
+menu=st.sidebar.selectbox("Menu",["Dashboard","Protein Intelligence","BP Weekly Tracker","Symptom Diary Tracker","Clinic Appointment Tracker","Weight & Waist Tracker","Medicine Reminder Tracker","Habit Streak Tracker","Weekly BIO Tracker","Daily BIO Score","Food Plate Checker","Sleep Checker","Exercise Checker","Water Checker","Mood Checker","Health Passport","Sugar Checker","Emergency Checker","Period Calculator","Malaria Checker","ORS Checker","MUAC Checker","Immunization Tracker","Pregnancy Calculator","Fever Checker","Genotype Checker","Share BIO","Ask BIO","Quiz","BMI Calculator","BP Checker","Compound","Papers","African Plants","Feedback","About BIO"])
 if menu=="Dashboard":
-    st.success("BIO v6.6 BP Weekly Tracker don land!")
-    st.info("Daily Health Tip: "+TIPS[datetime.date.today().timetuple().tm_yday%len(TIPS)])
-    a,b,c,d=st.columns(4); a.metric("BP","Weekly"); b.metric("Symptom","Diary"); c.metric("Appointment","Countdown"); d.metric("Version","6.6")
-    show_table(pd.DataFrame({"Feature":["BP Weekly Tracker","Symptom Diary Tracker","Clinic Appointment Tracker","Weight & Waist Tracker"],"Use":["BP chart","Track pain","No miss clinic","Weight chart"]}))
+    st.success("BIO v6.7 Protein Intelligence don land!")
+    st.info("Daily BIO Tip: "+TIPS[datetime.date.today().timetuple().tm_yday%len(TIPS)])
+    a,b,c,d=st.columns(4); a.metric("Protein","UniProt"); b.metric("BP","Weekly"); c.metric("Symptom","Diary"); d.metric("Version","6.7")
+    show_table(pd.DataFrame({"Sector":["Protein Intelligence","Human Health","Agriculture","Environment"],"Status":["Live v6.7","Live","Coming v6.8","Coming v6.9"]}))
+elif menu=="Protein Intelligence":
+    st.header("Protein Intelligence")
+    st.write("Search human protein from UniProt. Try Insulin, Hemoglobin, Albumin, ACE2, TP53")
+    name=st.text_input("Protein Name","Insulin")
+    if st.button("Search Protein"):
+        try:
+            r=uniprot(name)
+            acc=r["primaryAccession"]; seq=r["sequence"]["value"]; length=r["sequence"]["length"]; mass=r["sequence"]["molWeight"]
+            pname=r["proteinDescription"]["recommendedName"]["fullName"]["value"]
+            gene=r.get("genes",[{}])[0].get("geneName",{}).get("value","Not listed")
+            organism=r["organism"]["scientificName"]
+            func="Not listed"
+            for c in r.get("comments",[]):
+                if c.get("commentType")=="FUNCTION": func=c["texts"][0]["value"]
+            st.success(f"{pname} | {acc}")
+            a,b,c,d=st.columns(4); a.metric("Length",f"{length} aa"); b.metric("Mass",f"{mass} Da"); c.metric("Gene",gene); d.metric("Accession",acc)
+            show_table(pd.DataFrame({"Item":["Protein","Accession","Gene","Organism","Length","Mass","Function"],"Value":[pname,acc,gene,organism,str(length),str(mass),func]}))
+            counts=Counter(seq)
+            df=pd.DataFrame({"Amino Acid":list(counts.keys()),"Count":list(counts.values())})
+            df["Percent"]=round(df["Count"]/length*100,1); df=df.sort_values("Count",ascending=False)
+            show_table(df); st.bar_chart(df.set_index("Amino Acid")["Count"],sort=False)
+            st.subheader("Sequence Preview"); st.code(seq[:200])
+            st.write("AlphaFold 3D: https://alphafold.ebi.ac.uk/entry/"+acc)
+            st.write("UniProt: https://www.uniprot.org/uniprotkb/"+acc)
+            fasta=f">{acc} {pname}\n{seq}\n"
+            st.download_button("Download FASTA",fasta,acc+".fasta")
+            msg=f"BIO Protein {pname} {acc} Length {length}aa Gene {gene}\nhttps://miracle-bio-app.streamlit.app/"
+            st.code(msg); st.write("Share: https://wa.me/?text="+urllib.parse.quote(msg)); st.balloons()
+        except Exception as e: st.error("Protein no found, check spelling. "+str(e))
 elif menu=="BP Weekly Tracker":
-    st.header("BP Weekly Tracker")
-    st.warning("BIO no replace doctor. BP 180/120 or chest pain, go hospital sharp.")
-    name=st.text_input("Name","My King")
-    defaults=[(128,84),(125,82),(122,80),(124,81),(120,79),(118,78),(119,78)]
-    readings=[]
+    name=st.text_input("Name","My King"); defaults=[(128,84),(125,82),(122,80),(124,81),(120,79),(118,78),(119,78)]; readings=[]
     for i,day in enumerate(DAYS):
-        a,b=st.columns(2)
-        s=a.number_input(f"{day} Systolic",70,250,defaults[i][0])
-        d=b.number_input(f"{day} Diastolic",40,150,defaults[i][1])
-        readings.append((s,d))
+        a,b=st.columns(2); readings.append((a.number_input(f"{day} Systolic",70,250,defaults[i][0]),b.number_input(f"{day} Diastolic",40,150,defaults[i][1])))
     if st.button("Check BP Weekly"):
-        avg_s=round(sum(x[0] for x in readings)/7); avg_d=round(sum(x[1] for x in readings)/7)
-        worst=max(readings,key=lambda x:x[0]); worst_day=DAYS[readings.index(worst)]
-        result=bp_level(avg_s,avg_d)
-        if any(s>=180 or d>=120 for s,d in readings): result="RED"
-        a,b,c,d=st.columns(4); a.metric("Average BP",f"{avg_s}/{avg_d}"); b.metric("Highest",f"{worst[0]}/{worst[1]}"); c.metric("Worst Day",worst_day); d.metric("Result",result)
-        st.progress(1.0 if result=="GREEN" else 0.6 if result=="YELLOW" else 0.3)
-        if result=="GREEN": st.success(f"{name}: GREEN! Average BP {avg_s}/{avg_d} dey okay. Continue waka, reduce salt."); st.balloons()
-        elif result=="YELLOW": st.warning(f"{name}: YELLOW. Average BP {avg_s}/{avg_d} dey borderline. Reduce salt, check again, tell clinic.")
-        else: st.error(f"{name}: RED. Average BP {avg_s}/{avg_d} high. Go clinic for review, no skip medicine.")
-        df=pd.DataFrame({"Day":DAYS,"BP":[f"{s}/{d}" for s,d in readings],"Systolic":[s for s,d in readings],"Level":[bp_level(s,d) for s,d in readings]})
-        show_table(df); st.line_chart(df.set_index("Day")["Systolic"])
-        msg=f"BIO BP Diary {name}: Average {avg_s}/{avg_d} Highest {worst[0]}/{worst[1]} {worst_day} {result}\nhttps://miracle-bio-app.streamlit.app/"
-        st.code(msg); st.write("Share: https://wa.me/?text="+urllib.parse.quote(msg))
-        st.download_button("Download BP Report",msg,"BIO_BP.txt")
+        avg_s=round(sum(x[0] for x in readings)/7); avg_d=round(sum(x[1] for x in readings)/7); worst=max(readings,key=lambda x:x[0])
+        st.success(f"{name}: Average BP {avg_s}/{avg_d} Highest {worst[0]}/{worst[1]} {bp_level(avg_s,avg_d)}")
+        df=pd.DataFrame({"Day":DAYS,"BP":[f"{s}/{d}" for s,d in readings],"Systolic":[s for s,d in readings]}); show_table(df); st.line_chart(df.set_index("Day")["Systolic"])
 elif menu=="Symptom Diary Tracker":
-    name=st.text_input("Name","My King"); symptom=st.selectbox("Symptom",["Headache","Body Pain","Cough","Stomach Pain"])
-    defaults=[8,7,6,5,4,3,2]; scores=[st.slider(f"{day} Severity",0,10,defaults[i]) for i,day in enumerate(DAYS)]
+    name=st.text_input("Name","My King"); symptom=st.selectbox("Symptom",["Headache","Body Pain","Cough"])
+    scores=[st.slider(f"{day} Severity",0,10,[8,7,6,5,4,3,2][i]) for i,day in enumerate(DAYS)]
     if st.button("Check Symptom Diary"):
-        st.success(f"{name} {symptom} {scores[0]} to {scores[-1]} Average {round(sum(scores)/7,1)}")
+        st.success(f"{name} {symptom} Average {round(sum(scores)/7,1)}")
         df=pd.DataFrame({"Day":DAYS,"Severity":scores}); show_table(df); st.line_chart(df.set_index("Day")["Severity"])
 elif menu=="Clinic Appointment Tracker":
-    name=st.text_input("Name","My King"); clinic=st.text_input("Clinic","General Hospital Lagos")
-    appt=st.date_input("Appointment Date",value=datetime.date.today()+datetime.timedelta(days=3))
-    ready=[st.checkbox(x,value=i<4) for i,x in enumerate(["Hospital Card","Test Result","Medicine List","Money","ID Card","Water"])]
-    if st.button("Check Appointment"): st.success(f"{name} {clinic} {(appt-datetime.date.today()).days} days remain Ready {sum(ready)}/6")
+    name=st.text_input("Name","My King"); appt=st.date_input("Appointment Date",value=datetime.date.today()+datetime.timedelta(days=3))
+    if st.button("Check Appointment"): st.success(f"{name} {(appt-datetime.date.today()).days} days remain")
 elif menu=="Weight & Waist Tracker":
-    name=st.text_input("Name","My King"); defaults=[72.0,71.8,71.5,71.6,71.2,71.0,70.8]
-    weights=[st.number_input(f"{day} Weight kg",30.0,250.0,defaults[i],step=0.1) for i,day in enumerate(DAYS)]
+    weights=[st.number_input(f"{day} Weight kg",30.0,250.0,[72.0,71.8,71.5,71.6,71.2,71.0,70.8][i],step=0.1) for i,day in enumerate(DAYS)]
     if st.button("Check Weight & Waist"):
-        st.success(f"{name} Average {round(sum(weights)/7,1)}kg Change {weights[-1]-weights[0]:+.1f}kg")
-        df=pd.DataFrame({"Day":DAYS,"Weight kg":weights}); show_table(df); st.line_chart(df.set_index("Day")["Weight kg"])
+        df=pd.DataFrame({"Day":DAYS,"Weight kg":weights}); st.success(f"Average {round(sum(weights)/7,1)}kg"); show_table(df); st.line_chart(df.set_index("Day")["Weight kg"])
 elif menu=="Medicine Reminder Tracker":
-    name=st.text_input("Name","My King"); medicine=st.text_input("Medicine Name","Paracetamol")
     done=[st.checkbox(x,value=i<2) for i,x in enumerate(["Morning","Afternoon","Night"])]
-    if st.button("Check Medicine Reminder"): st.success(f"{name} {medicine} {sum(done)}/3")
+    if st.button("Check Medicine Reminder"): st.success(f"{sum(done)}/3")
 elif menu=="Habit Streak Tracker":
-    name=st.text_input("Name","My King"); done=[st.checkbox(h,value=i<5) for i,h in enumerate(["Drink Water","Waka","Eat Vegetable","Sleep Early","No Soda","Fruit Today","No Smoking"])]
-    if st.button("Check Habit Streak"): st.success(f"{name} {sum(done)}/7")
+    done=[st.checkbox(h,value=i<5) for i,h in enumerate(["Drink Water","Waka","Eat Vegetable","Sleep Early","No Soda","Fruit Today","No Smoking"])]
+    if st.button("Check Habit Streak"): st.success(f"{sum(done)}/7")
 elif menu=="Weekly BIO Tracker":
-    defaults=[81,75,68,80,72,85,78]; scores=[st.slider(f"{day} Score",0,100,defaults[i]) for i,day in enumerate(DAYS)]
+    scores=[st.slider(f"{day} Score",0,100,[81,75,68,80,72,85,78][i]) for i,day in enumerate(DAYS)]
     if st.button("Calculate Weekly Report"):
         df=pd.DataFrame({"Day":DAYS,"Score":scores}); st.success(f"Average {round(sum(scores)/7)}/100"); show_table(df); st.bar_chart(df.set_index("Day")["Score"],sort=False)
 elif menu=="Daily BIO Score":
@@ -144,9 +159,9 @@ elif menu=="Genotype Checker":
         combos=["".join(sorted(a+b)) for a in father for b in mother]
         show_table(pd.DataFrame({"Genotype":["AA","AS","SS"],"Chance %":[combos.count(g)*25 for g in ["AA","AS","SS"]]}))
 elif menu=="Share BIO":
-    msg="BIO v6.6 BP Weekly\nhttps://miracle-bio-app.streamlit.app/"; st.code(msg); st.write("https://wa.me/?text="+urllib.parse.quote(msg))
+    msg="BIO v6.7 Protein Intelligence\nhttps://miracle-bio-app.streamlit.app/"; st.code(msg); st.write("https://wa.me/?text="+urllib.parse.quote(msg))
 elif menu=="Ask BIO":
-    q=st.text_input("Question","wetin be normal bp")
+    q=st.text_input("Question","wetin be insulin protein")
     if st.button("Ask"):
         ans=next((v for k,v in ANS.items() if k in q.lower()),None); st.success(ans) if ans else show_papers(q)
 elif menu=="Quiz":
@@ -166,10 +181,10 @@ elif menu=="Compound":
     name=st.text_input("Compound","Quercetin")
     if st.button("Search"): show_compound(name)
 elif menu=="Papers":
-    q=st.text_input("Topic","hypertension blood pressure Nigeria")
+    q=st.text_input("Topic","insulin protein Nigeria")
     if st.button("Search"): show_papers(q)
 elif menu=="African Plants": show_table(pd.DataFrame(PLANTS,columns=["Plant","Common","Compound"]))
 elif menu=="Feedback":
     name=st.text_input("Name","My King")
     if st.button("Submit Feedback"): st.success("Thank you "+name); st.balloons()
-else: st.success("BIO v6.6 Built in Nigeria, for the World")
+else: st.success("BIO v6.7 Health + Protein + Agriculture + Environment. Built in Nigeria, for the World")
