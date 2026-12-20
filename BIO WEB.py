@@ -1,13 +1,13 @@
 import streamlit as st, urllib.parse, urllib.request, json, re, html, datetime
 import pandas as pd
-st.set_page_config(page_title="BIO v6.5", layout="wide")
+st.set_page_config(page_title="BIO v6.6", layout="wide")
 st.title("BIO - Bio Intelligent Oracle")
 st.write("Unveiling the Mystery of Life. Built in Nigeria, for the World")
 def show_table(df):
     df=df.copy(); df.index=range(1,len(df)+1); df.index.name="No"; st.dataframe(df)
-TIPS=["Track symptom daily.","No miss clinic appointment.","Check weight weekly.","Take medicine on time.","Sleep 7-9 hours.","Drink water."]
+TIPS=["Check BP weekly.","Track symptom daily.","No miss clinic.","Take medicine on time.","Reduce salt small.","Waka 30 minutes."]
 def get_json(url):
-    req=urllib.request.Request(url,headers={"User-Agent":"BIO/6.5"})
+    req=urllib.request.Request(url,headers={"User-Agent":"BIO/6.6"})
     with urllib.request.urlopen(req,timeout=25) as r: return json.loads(r.read().decode())
 def clean(t): return re.sub(r"<[^>]+>","",html.unescape(t or "")).strip()
 @st.cache_data(ttl=3600)
@@ -23,48 +23,55 @@ def show_compound(name):
 def papers(q): return get_json(f"https://www.ebi.ac.uk/europepmc/webservices/rest/search?query={urllib.parse.quote(q)}&format=json&pageSize=10")["resultList"]["result"]
 def show_papers(q):
     for r in papers(q): st.subheader(clean(r.get("title"))); st.write(clean(r.get("authorString")),r.get("pubYear",""))
-ANS={"symptom":"Track am daily, if e worse go clinic.","appointment":"Carry card, result, medicine list.","weight":"Check same time weekly.","medicine":"Take as doctor prescribe.","food":"Half vegetable plate.","sleep":"Adult 7-9 hours."}
-QUIZ=[("Symptom worse do wetin?",["Go clinic","Ignore am","Double medicine","Hide am"],"Go clinic"),("Clinic day carry?",["Card + result + medicine list","Nothing","Only phone","Friend card"],"Card + result + medicine list"),("Medicine rule?",["Take as prescribed","Skip when better","Double dose","Share friend own"],"Take as prescribed"),("Better plate?",["Half vegetable","Full rice","Only meat","Soda"],"Half vegetable"),("Malaria?",["Plasmodium","Bacteria","Virus","Fungus"],"Plasmodium")]
+def bp_level(s,d):
+    return "RED" if s>=140 or d>=90 else "YELLOW" if s>=130 or d>=85 else "GREEN"
+ANS={"bp":"Normal below 120/80, 140/90 na high.","symptom":"Track am daily, if e worse go clinic.","appointment":"Carry card, result, medicine list.","weight":"Check same time weekly.","medicine":"Take as doctor prescribe.","salt":"Reduce salt, maggi, processed food."}
+QUIZ=[("High BP start?",["140/90","90/60","100/70","110/75"],"140/90"),("Symptom worse?",["Go clinic","Ignore am","Double medicine","Hide am"],"Go clinic"),("Medicine rule?",["Take as prescribed","Skip when better","Double dose","Share friend own"],"Take as prescribed"),("Better plate?",["Half vegetable","Full rice","Only meat","Soda"],"Half vegetable"),("Malaria?",["Plasmodium","Bacteria","Virus","Fungus"],"Plasmodium")]
 PLANTS=[["Moringa oleifera","Moringa","Quercetin"],["Azadirachta indica","Neem","Azadirachtin"],["Curcuma longa","Turmeric","Curcumin"],["Hibiscus sabdariffa","Zobo","Cyanidin"]]
 DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"]
-ITEMS=["Hospital Card","Test Result","Medicine List","Money / Transfer","ID Card","Water + Small Food"]
-menu=st.sidebar.selectbox("Menu",["Dashboard","Symptom Diary Tracker","Clinic Appointment Tracker","Weight & Waist Tracker","Medicine Reminder Tracker","Habit Streak Tracker","Weekly BIO Tracker","Daily BIO Score","Food Plate Checker","Sleep Checker","Exercise Checker","Water Checker","Mood Checker","Health Passport","Sugar Checker","Emergency Checker","Period Calculator","Malaria Checker","ORS Checker","MUAC Checker","Immunization Tracker","Pregnancy Calculator","Fever Checker","Genotype Checker","Share BIO","Ask BIO","Quiz","BMI Calculator","BP Checker","Compound","Papers","African Plants","Feedback","About BIO"])
+menu=st.sidebar.selectbox("Menu",["Dashboard","BP Weekly Tracker","Symptom Diary Tracker","Clinic Appointment Tracker","Weight & Waist Tracker","Medicine Reminder Tracker","Habit Streak Tracker","Weekly BIO Tracker","Daily BIO Score","Food Plate Checker","Sleep Checker","Exercise Checker","Water Checker","Mood Checker","Health Passport","Sugar Checker","Emergency Checker","Period Calculator","Malaria Checker","ORS Checker","MUAC Checker","Immunization Tracker","Pregnancy Calculator","Fever Checker","Genotype Checker","Share BIO","Ask BIO","Quiz","BMI Calculator","BP Checker","Compound","Papers","African Plants","Feedback","About BIO"])
 if menu=="Dashboard":
-    st.success("BIO v6.5 Symptom Diary Tracker don land!")
+    st.success("BIO v6.6 BP Weekly Tracker don land!")
     st.info("Daily Health Tip: "+TIPS[datetime.date.today().timetuple().tm_yday%len(TIPS)])
-    a,b,c,d=st.columns(4); a.metric("Symptom","Diary"); b.metric("Appointment","Countdown"); c.metric("Weight","Weekly"); d.metric("Version","6.5")
-    show_table(pd.DataFrame({"Feature":["Symptom Diary Tracker","Clinic Appointment Tracker","Weight & Waist Tracker","Medicine Reminder Tracker"],"Use":["Track pain trend","No miss clinic","Weight chart","No skip dose"]}))
-elif menu=="Symptom Diary Tracker":
-    st.header("Symptom Diary Tracker")
-    st.warning("BIO no replace doctor. Severe or worse symptom, go clinic sharp.")
+    a,b,c,d=st.columns(4); a.metric("BP","Weekly"); b.metric("Symptom","Diary"); c.metric("Appointment","Countdown"); d.metric("Version","6.6")
+    show_table(pd.DataFrame({"Feature":["BP Weekly Tracker","Symptom Diary Tracker","Clinic Appointment Tracker","Weight & Waist Tracker"],"Use":["BP chart","Track pain","No miss clinic","Weight chart"]}))
+elif menu=="BP Weekly Tracker":
+    st.header("BP Weekly Tracker")
+    st.warning("BIO no replace doctor. BP 180/120 or chest pain, go hospital sharp.")
     name=st.text_input("Name","My King")
-    symptom=st.selectbox("Symptom",["Headache","Body Pain","Cough","Stomach Pain","Back Pain","Joint Pain","Sore Throat","Tiredness"])
-    fever=st.checkbox("Fever dey join am")
-    medicine_taken=st.checkbox("Medicine don take as prescribed",value=True)
-    defaults=[8,7,6,5,4,3,2]
-    scores=[st.slider(f"{day} Severity 0-10",0,10,defaults[i]) for i,day in enumerate(DAYS)]
-    if st.button("Check Symptom Diary"):
-        start,end=scores[0],scores[-1]; change=end-start; average=round(sum(scores)/7,1); worst=max(scores)
-        result="RED" if end>=7 or worst>=9 or (fever and end>=5) else "GREEN" if end<=3 and change<0 else "YELLOW"
-        trend="dey improve" if change<0 else "dey worse" if change>0 else "stable"
-        a,b,c,d=st.columns(4); a.metric("Sunday Severity",f"{end}/10"); b.metric("Change",f"{change:+d}"); c.metric("Average",average); d.metric("Result",result)
-        st.progress(end/10)
-        if result=="GREEN": st.success(f"{name}: GREEN! {symptom} {trend} from {start} to {end}, average {average}. Continue rest and water."); st.balloons()
-        elif result=="YELLOW": st.warning(f"{name}: YELLOW. {symptom} {trend}, average {average}. Monitor am, if e no better go clinic.")
-        else: st.error(f"{name}: RED. {symptom} still high {end}/10{' plus fever' if fever else ''}. Go clinic sharp.")
-        st.info(f"Fever: {'Yes' if fever else 'No'} | Medicine taken: {'Yes' if medicine_taken else 'No'} | Worst day: {DAYS[scores.index(worst)]} {worst}/10")
-        df=pd.DataFrame({"Day":DAYS,"Severity":scores,"Level":["Mild" if s<=3 else "Moderate" if s<=6 else "Severe" for s in scores]})
-        show_table(df); st.line_chart(df.set_index("Day")["Severity"])
-        msg=f"BIO Symptom Diary {name}: {symptom} Mon {start}/10 to Sun {end}/10 Average {average} {trend} Fever {'Yes' if fever else 'No'} {result}\nhttps://miracle-bio-app.streamlit.app/"
+    defaults=[(128,84),(125,82),(122,80),(124,81),(120,79),(118,78),(119,78)]
+    readings=[]
+    for i,day in enumerate(DAYS):
+        a,b=st.columns(2)
+        s=a.number_input(f"{day} Systolic",70,250,defaults[i][0])
+        d=b.number_input(f"{day} Diastolic",40,150,defaults[i][1])
+        readings.append((s,d))
+    if st.button("Check BP Weekly"):
+        avg_s=round(sum(x[0] for x in readings)/7); avg_d=round(sum(x[1] for x in readings)/7)
+        worst=max(readings,key=lambda x:x[0]); worst_day=DAYS[readings.index(worst)]
+        result=bp_level(avg_s,avg_d)
+        if any(s>=180 or d>=120 for s,d in readings): result="RED"
+        a,b,c,d=st.columns(4); a.metric("Average BP",f"{avg_s}/{avg_d}"); b.metric("Highest",f"{worst[0]}/{worst[1]}"); c.metric("Worst Day",worst_day); d.metric("Result",result)
+        st.progress(1.0 if result=="GREEN" else 0.6 if result=="YELLOW" else 0.3)
+        if result=="GREEN": st.success(f"{name}: GREEN! Average BP {avg_s}/{avg_d} dey okay. Continue waka, reduce salt."); st.balloons()
+        elif result=="YELLOW": st.warning(f"{name}: YELLOW. Average BP {avg_s}/{avg_d} dey borderline. Reduce salt, check again, tell clinic.")
+        else: st.error(f"{name}: RED. Average BP {avg_s}/{avg_d} high. Go clinic for review, no skip medicine.")
+        df=pd.DataFrame({"Day":DAYS,"BP":[f"{s}/{d}" for s,d in readings],"Systolic":[s for s,d in readings],"Level":[bp_level(s,d) for s,d in readings]})
+        show_table(df); st.line_chart(df.set_index("Day")["Systolic"])
+        msg=f"BIO BP Diary {name}: Average {avg_s}/{avg_d} Highest {worst[0]}/{worst[1]} {worst_day} {result}\nhttps://miracle-bio-app.streamlit.app/"
         st.code(msg); st.write("Share: https://wa.me/?text="+urllib.parse.quote(msg))
-        st.download_button("Download Symptom Report",msg,"BIO_Symptom.txt")
+        st.download_button("Download BP Report",msg,"BIO_BP.txt")
+elif menu=="Symptom Diary Tracker":
+    name=st.text_input("Name","My King"); symptom=st.selectbox("Symptom",["Headache","Body Pain","Cough","Stomach Pain"])
+    defaults=[8,7,6,5,4,3,2]; scores=[st.slider(f"{day} Severity",0,10,defaults[i]) for i,day in enumerate(DAYS)]
+    if st.button("Check Symptom Diary"):
+        st.success(f"{name} {symptom} {scores[0]} to {scores[-1]} Average {round(sum(scores)/7,1)}")
+        df=pd.DataFrame({"Day":DAYS,"Severity":scores}); show_table(df); st.line_chart(df.set_index("Day")["Severity"])
 elif menu=="Clinic Appointment Tracker":
-    name=st.text_input("Name","My King"); clinic=st.text_input("Clinic","General Hospital Lagos"); reason=st.selectbox("Reason",["General Checkup","BP / Sugar Review","Antenatal","Lab Test Result"])
+    name=st.text_input("Name","My King"); clinic=st.text_input("Clinic","General Hospital Lagos")
     appt=st.date_input("Appointment Date",value=datetime.date.today()+datetime.timedelta(days=3))
-    ready=[st.checkbox(x,value=i<4) for i,x in enumerate(ITEMS)]
-    if st.button("Check Appointment"):
-        days=(appt-datetime.date.today()).days; st.success(f"{name} {reason} {clinic} {days} days remain Ready {sum(ready)}/6")
-        show_table(pd.DataFrame({"Item":ITEMS,"Ready":["Yes" if x else "No" for x in ready]}))
+    ready=[st.checkbox(x,value=i<4) for i,x in enumerate(["Hospital Card","Test Result","Medicine List","Money","ID Card","Water"])]
+    if st.button("Check Appointment"): st.success(f"{name} {clinic} {(appt-datetime.date.today()).days} days remain Ready {sum(ready)}/6")
 elif menu=="Weight & Waist Tracker":
     name=st.text_input("Name","My King"); defaults=[72.0,71.8,71.5,71.6,71.2,71.0,70.8]
     weights=[st.number_input(f"{day} Weight kg",30.0,250.0,defaults[i],step=0.1) for i,day in enumerate(DAYS)]
@@ -137,9 +144,9 @@ elif menu=="Genotype Checker":
         combos=["".join(sorted(a+b)) for a in father for b in mother]
         show_table(pd.DataFrame({"Genotype":["AA","AS","SS"],"Chance %":[combos.count(g)*25 for g in ["AA","AS","SS"]]}))
 elif menu=="Share BIO":
-    msg="BIO v6.5 Symptom Diary\nhttps://miracle-bio-app.streamlit.app/"; st.code(msg); st.write("https://wa.me/?text="+urllib.parse.quote(msg))
+    msg="BIO v6.6 BP Weekly\nhttps://miracle-bio-app.streamlit.app/"; st.code(msg); st.write("https://wa.me/?text="+urllib.parse.quote(msg))
 elif menu=="Ask BIO":
-    q=st.text_input("Question","wetin be symptom diary")
+    q=st.text_input("Question","wetin be normal bp")
     if st.button("Ask"):
         ans=next((v for k,v in ANS.items() if k in q.lower()),None); st.success(ans) if ans else show_papers(q)
 elif menu=="Quiz":
@@ -154,15 +161,15 @@ elif menu=="BMI Calculator":
     if st.button("Calculate BMI"): st.success(f"BMI {w/(h*h):.1f}")
 elif menu=="BP Checker":
     sys=st.number_input("Systolic",70,250,110); dia=st.number_input("Diastolic",40,150,70)
-    if st.button("Check BP"): st.success(f"{sys}/{dia}")
+    if st.button("Check BP"): st.success(f"{sys}/{dia} {bp_level(sys,dia)}")
 elif menu=="Compound":
     name=st.text_input("Compound","Quercetin")
     if st.button("Search"): show_compound(name)
 elif menu=="Papers":
-    q=st.text_input("Topic","headache symptom diary")
+    q=st.text_input("Topic","hypertension blood pressure Nigeria")
     if st.button("Search"): show_papers(q)
 elif menu=="African Plants": show_table(pd.DataFrame(PLANTS,columns=["Plant","Common","Compound"]))
 elif menu=="Feedback":
     name=st.text_input("Name","My King")
     if st.button("Submit Feedback"): st.success("Thank you "+name); st.balloons()
-else: st.success("BIO v6.5 Built in Nigeria, for the World")
+else: st.success("BIO v6.6 Built in Nigeria, for the World")
