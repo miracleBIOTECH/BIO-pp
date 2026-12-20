@@ -1,13 +1,11 @@
 import streamlit as st, urllib.parse, urllib.request, json, re, html, datetime
 import pandas as pd
-st.set_page_config(page_title="BIO v4.1", layout="wide")
+st.set_page_config(page_title="BIO v4.2", layout="wide")
 st.title("BIO - Bio Intelligent Oracle")
 st.write("Unveiling the Mystery of Life. Built in Nigeria, for the World")
-if "lib" not in st.session_state: st.session_state.lib=[]
-if "card" not in st.session_state: st.session_state.card=1
-TIPS=["Test malaria before treatment.","70kg water 2.3 litres/day.","BP below 120/80 normal.","Sleep 7-9 hours.","Know genotype AA AS SS.","Cough 2 weeks test TB.","Wash hand cholera.","BMI 18.5-24.9 normal."]
+TIPS=["Test malaria before treatment.","70kg water 2.3 litres.","BP below 120/80.","Sleep 7-9 hours.","Know genotype AA AS SS.","Know your blood group.","Cough 2 weeks test TB."]
 def get_json(url):
-    req=urllib.request.Request(url,headers={"User-Agent":"BIO/4.1"})
+    req=urllib.request.Request(url,headers={"User-Agent":"BIO/4.2"})
     with urllib.request.urlopen(req,timeout=25) as r: return json.loads(r.read().decode())
 def clean(t): return re.sub(r"<[^>]+>","",html.unescape(t or "")).strip()
 @st.cache_data(ttl=3600)
@@ -30,37 +28,43 @@ def show_compound(name):
 def papers(q): return get_json(f"https://www.ebi.ac.uk/europepmc/webservices/rest/search?query={urllib.parse.quote(q)}&format=json&pageSize=10")["resultList"]["result"]
 def show_papers(q):
     for r in papers(q): st.subheader(clean(r.get("title"))); st.write(clean(r.get("authorString")),r.get("pubYear",""))
-ANS={"malaria":"Malaria Plasmodium test first.","dna":"DNA A-T G-C.","diabetes":"Diabetes sugar.","hiv":"HIV body defence.","tuberculosis":"TB cough 2 weeks.","genotype":"AA AS SS. Try Genotype Checker for menu.","hypertension":"BP below 120/80.","bmi":"BMI 18.5-24.9.","water":"70kg=2.3 litres.","sleep":"Sleep 7-9 hours."}
-QUIZ5=[("BMI normal?",["10-15","18.5-24.9","30-35","40-45"],"18.5-24.9"),("BP below?",["140/90","120/80","180/120","160/100"],"120/80"),("70kg water?",["0.5 litres","1 litre","2.3 litres","10 litres"],"2.3 litres"),("Sachet?",["10cl","50cl","1 litre","5 litres"],"50cl"),("BMI 22.9?",["Underweight","Normal","Overweight","Obesity"],"Normal")]
+ANS={"malaria":"Malaria test first.","genotype":"AA AS SS Genotype Checker.","blood":"O- universal donor AB+ universal receiver. Try Blood Group Checker.","hypertension":"BP below 120/80.","bmi":"BMI 18.5-24.9.","water":"70kg=2.3 litres.","sleep":"Sleep 7-9 hours.","diabetes":"Diabetes sugar."}
 QUIZ1=[("Malaria?",["Bacteria","Plasmodium parasite","Virus","Fungus"],"Plasmodium parasite"),("DNA A?",["G","C","T","A"],"T"),("Quercetin?",["Moringa","Rice","Yam","Maize"],"Moringa"),("Cholera?",["Dehydration","Hair","Blind","Cough"],"Dehydration"),("Insulin?",["Blood sugar","BP","Temp","Breath"],"Blood sugar")]
+QUIZ5=[("BMI normal?",["10-15","18.5-24.9","30-35","40-45"],"18.5-24.9"),("BP below?",["140/90","120/80","180/120","160/100"],"120/80"),("70kg water?",["0.5 litres","1 litre","2.3 litres","10 litres"],"2.3 litres"),("Sachet?",["10cl","50cl","1 litre","5 litres"],"50cl"),("O- donor?",["Universal donor","No donor","Only AB","Only O+"],"Universal donor")]
 PLANTS=[["Moringa oleifera","Moringa","Quercetin"],["Azadirachta indica","Neem","Azadirachtin"],["Curcuma longa","Turmeric","Curcumin"],["Hibiscus sabdariffa","Zobo","Cyanidin"]]
-menu=st.sidebar.selectbox("Menu",["Dashboard","Genotype Checker","Health Score","Share BIO","Ask BIO","Quiz","BMI Calculator","BP Checker","Water Calculator","Compound","Compare","Protein","Papers","African Plants","Feedback","About BIO"])
+RECEIVE={"O-":["O-"],"O+":["O-","O+"],"A-":["O-","A-"],"A+":["O-","O+","A-","A+"],"B-":["O-","B-"],"B+":["O-","O+","B-","B+"],"AB-":["O-","A-","B-","AB-"],"AB+":["O-","O+","A-","A+","B-","B+","AB-","AB+"]}
+menu=st.sidebar.selectbox("Menu",["Dashboard","Blood Group Checker","Genotype Checker","Health Score","Share BIO","Ask BIO","Quiz","BMI Calculator","BP Checker","Water Calculator","Compound","Compare","Protein","Papers","African Plants","Feedback","About BIO"])
 if menu=="Dashboard":
-    st.success("BIO v4.1 Genotype Checker don land!")
+    st.success("BIO v4.2 Blood Group Checker don land!")
     st.info("Daily Health Tip: "+TIPS[datetime.date.today().timetuple().tm_yday%len(TIPS)])
-    a,b,c,d=st.columns(4); a.metric("Ask BIO","Pidgin+4"); b.metric("Quiz","Level 1-5"); c.metric("Health Score","/100"); d.metric("Version","4.1")
+    a,b,c,d=st.columns(4); a.metric("Ask BIO","Pidgin+4"); b.metric("Genotype","AA AS SS"); c.metric("Blood","O- to AB+"); d.metric("Version","4.2")
     st.code("https://miracle-bio-app.streamlit.app/")
-elif menu=="Genotype Checker":
-    st.header("Genotype Checker - AA AS SS")
-    st.info("Example: AS + AS fit born SS. Check before marriage, talk to doctor/counsellor.")
-    father=st.selectbox("Father Genotype",["AA","AS","SS"],index=1)
-    mother=st.selectbox("Mother Genotype",["AA","AS","SS"],index=1)
-    if st.button("Check Genotype"):
-        combos=[]
-        for a in father:
-            for b in mother:
-                combos.append("".join(sorted(a+b)))
-        counts={g:combos.count(g)*25 for g in ["AA","AS","SS"]}
-        st.success(f"{father} + {mother} pikin chance:")
-        a,b,c=st.columns(3); a.metric("AA",f"{counts['AA']}%"); b.metric("AS",f"{counts['AS']}%"); c.metric("SS",f"{counts['SS']}%")
-        df=pd.DataFrame({"Genotype":["AA","AS","SS"],"Chance %":[counts["AA"],counts["AS"],counts["SS"]]})
-        st.bar_chart(df.set_index("Genotype"))
-        if counts["SS"]>0: st.warning(f"SS chance {counts['SS']}% for every pikin. No fear, get genetic counselling before decision My King.")
-        else: st.info("No SS chance for this combination. Still confirm genotype for hospital lab.")
-        st.write("Punnett combinations:",", ".join(combos))
-        msg=f"BIO Genotype {father}+{mother}: AA {counts['AA']}% AS {counts['AS']}% SS {counts['SS']}%\nhttps://miracle-bio-app.streamlit.app/"
+elif menu=="Blood Group Checker":
+    st.header("Blood Group Checker")
+    group=st.selectbox("Your Blood Group",["O-","O+","A-","A+","B-","B+","AB-","AB+"],index=1)
+    if st.button("Check Blood Group"):
+        receive=RECEIVE[group]
+        give=[g for g in RECEIVE if group in RECEIVE[g]]
+        st.success(f"Your blood group: {group}")
+        a,b=st.columns(2); a.metric("You fit RECEIVE from",", ".join(receive)); b.metric("You fit GIVE to",", ".join(give))
+        if group=="O-": st.info("O- na universal donor, everybody fit receive from you. Rare and precious My King!")
+        if group=="AB+": st.info("AB+ na universal receiver, you fit receive from everybody.")
+        if group.endswith("-"): st.warning("Rh negative: if mama Rh- and pikin Rh+, make she see doctor for Anti-D injection. Education only.")
+        else: st.info("Rh positive (+) common for Nigeria.")
+        df=pd.DataFrame({"Blood Group":list(RECEIVE.keys()),"Receive?":[1 if g in receive else 0 for g in RECEIVE],"Give?":[1 if g in give else 0 for g in RECEIVE]})
+        st.bar_chart(df.set_index("Blood Group"))
+        st.warning("Hospital must crossmatch blood before transfusion, no rely only app.")
+        msg=f"BIO Blood {group}: Receive {', '.join(receive)} | Give {', '.join(give)}\nhttps://miracle-bio-app.streamlit.app/"
         st.code(msg); st.write("Share: https://wa.me/?text="+urllib.parse.quote(msg))
-        st.download_button("Download Genotype Result",msg,"BIO_Genotype.txt")
+        st.download_button("Download Blood Result",msg,"BIO_Blood.txt")
+elif menu=="Genotype Checker":
+    father=st.selectbox("Father",["AA","AS","SS"],index=1); mother=st.selectbox("Mother",["AA","AS","SS"],index=1)
+    if st.button("Check Genotype"):
+        combos=["".join(sorted(a+b)) for a in father for b in mother]
+        counts={g:combos.count(g)*25 for g in ["AA","AS","SS"]}
+        a,b,c=st.columns(3); a.metric("AA",f"{counts['AA']}%"); b.metric("AS",f"{counts['AS']}%"); c.metric("SS",f"{counts['SS']}%")
+        st.bar_chart(pd.DataFrame({"Chance %":[counts["AA"],counts["AS"],counts["SS"]]},index=["AA","AS","SS"]))
+        if counts["SS"]>0: st.warning("Get genetic counselling My King.")
 elif menu=="Health Score":
     weight=st.number_input("Weight (kg)",30.0,200.0,70.0); height=st.number_input("Height (m)",1.0,2.5,1.75)
     sys=st.number_input("Systolic",70,250,110); dia=st.number_input("Diastolic",40,150,70)
@@ -70,9 +74,9 @@ elif menu=="Health Score":
         st.success(f"Health Score: {total}/100"); st.progress(total/100)
         if total>=85: st.balloons()
 elif menu=="Share BIO":
-    msg="BIO v4.1 Genotype Checker + Health Score\nhttps://miracle-bio-app.streamlit.app/"; st.code(msg); st.write("https://wa.me/?text="+urllib.parse.quote(msg))
+    msg="BIO v4.2 Blood + Genotype Checker\nhttps://miracle-bio-app.streamlit.app/"; st.code(msg); st.write("https://wa.me/?text="+urllib.parse.quote(msg))
 elif menu=="Ask BIO":
-    lang=st.selectbox("Language",["Pidgin","Hausa","English","Yoruba","Igbo"]); q=st.text_input("Question","wetin be genotype")
+    lang=st.selectbox("Language",["Pidgin","Hausa","English","Yoruba","Igbo"]); q=st.text_input("Question","wetin be blood group")
     if st.button("Ask"):
         ans=next((v for k,v in ANS.items() if k in q.lower()),None); st.success(ans) if ans else show_papers(q)
 elif menu=="Quiz":
@@ -90,7 +94,7 @@ elif menu=="BP Checker":
     if st.button("Check BP"): st.success(f"{sys}/{dia} {'Normal' if sys<120 and dia<80 else 'Check'}")
 elif menu=="Water Calculator":
     w=st.number_input("Weight",30.0,200.0,70.0)
-    if st.button("Calculate Water"): st.success(f"{w*33/1000:.1f} litres = {w*33/1000/0.5:.1f} sachets")
+    if st.button("Calculate Water"): st.success(f"{w*33/1000:.1f} litres")
 elif menu=="Compound":
     name=st.text_input("Compound","Quercetin")
     if st.button("Search"): show_compound(name)
@@ -103,10 +107,11 @@ elif menu=="Protein":
         url=f"https://rest.uniprot.org/uniprotkb/search?query={urllib.parse.quote(q)}&size=5&format=json&fields=accession,sequence"
         for r in get_json(url)["results"]: st.subheader(r["primaryAccession"]); st.code(r.get("sequence",{}).get("value",""))
 elif menu=="Papers":
-    q=st.text_input("Topic","sickle cell Nigeria")
+    q=st.text_input("Topic","blood donation Nigeria")
     if st.button("Search"): show_papers(q)
 elif menu=="African Plants": st.dataframe(pd.DataFrame(PLANTS,columns=["Plant","Common","Compound"]))
 elif menu=="Feedback":
     name=st.text_input("Name","My King")
     if st.button("Submit Feedback"): st.success("Thank you "+name); st.balloons()
-else: st.success("BIO v4.1 Built in Nigeria, for the World")
+else: st.success("BIO v4.2 Built in Nigeria, for the World")
+
