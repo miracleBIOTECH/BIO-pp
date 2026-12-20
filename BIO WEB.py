@@ -1,11 +1,11 @@
 import streamlit as st, urllib.parse, urllib.request, json, re, html, datetime
 import pandas as pd
-st.set_page_config(page_title="BIO v4.6", layout="wide")
+st.set_page_config(page_title="BIO v4.7", layout="wide")
 st.title("BIO - Bio Intelligent Oracle")
 st.write("Unveiling the Mystery of Life. Built in Nigeria, for the World")
-TIPS=["Immunization save pikin life.","Antenatal early.","Fever 38C test malaria.","Fasting sugar below 100.","Know genotype AA AS SS.","Sleep under net."]
+TIPS=["MUAC below 11.5 red danger.","Immunization save pikin.","Antenatal early.","Fever 38C test malaria.","Know genotype AA AS SS.","Sleep under net."]
 def get_json(url):
-    req=urllib.request.Request(url,headers={"User-Agent":"BIO/4.6"})
+    req=urllib.request.Request(url,headers={"User-Agent":"BIO/4.7"})
     with urllib.request.urlopen(req,timeout=25) as r: return json.loads(r.read().decode())
 def clean(t): return re.sub(r"<[^>]+>","",html.unescape(t or "")).strip()
 @st.cache_data(ttl=3600)
@@ -28,47 +28,56 @@ def show_compound(name):
 def papers(q): return get_json(f"https://www.ebi.ac.uk/europepmc/webservices/rest/search?query={urllib.parse.quote(q)}&format=json&pageSize=10")["resultList"]["result"]
 def show_papers(q):
     for r in papers(q): st.subheader(clean(r.get("title"))); st.write(clean(r.get("authorString")),r.get("pubYear",""))
-ANS={"immunization":"Birth BCG, 6-10-14 weeks Penta, 9 months Measles.","vaccine":"Nigeria free for PHC.","pregnancy":"Due LMP+280 days.","malaria":"Test malaria.","fever":"38C fever.","genotype":"AA AS SS.","blood":"O- universal donor."}
+ANS={"muac":"Below 11.5 red, 11.5-12.4 yellow, 12.5+ green.","malnutrition":"MUAC check, clinic sharp if red.","immunization":"9 months measles.","pregnancy":"Due LMP+280.","fever":"38C fever.","genotype":"AA AS SS."}
 QUIZ1=[("Malaria?",["Bacteria","Plasmodium parasite","Virus","Fungus"],"Plasmodium parasite"),("DNA A?",["G","C","T","A"],"T"),("Quercetin?",["Moringa","Rice","Yam","Maize"],"Moringa"),("Cholera?",["Dehydration","Hair","Blind","Cough"],"Dehydration"),("Insulin?",["Blood sugar","BP","Temp","Breath"],"Blood sugar")]
-QUIZ5=[("Measles vaccine?",["Birth","9 months","5 years","Never"],"9 months"),("Pregnancy?",["20","40 weeks","10","60"],"40 weeks"),("Fever?",["36C","38C","35C","40C"],"38C"),("O-?",["Universal donor","No","Only AB","Only O+"],"Universal donor"),("BMI?",["10-15","18.5-24.9","30-35","40-45"],"18.5-24.9")]
+QUIZ5=[("MUAC red?",["Below 11.5 cm","15 cm","20 cm","12.5 cm"],"Below 11.5 cm"),("Measles?",["Birth","9 months","5 years","Never"],"9 months"),("Pregnancy?",["20","40 weeks","10","60"],"40 weeks"),("Fever?",["36C","38C","35C","40C"],"38C"),("O-?",["Universal donor","No","Only AB","Only O+"],"Universal donor")]
 PLANTS=[["Moringa oleifera","Moringa","Quercetin"],["Azadirachta indica","Neem","Azadirachtin"],["Curcuma longa","Turmeric","Curcumin"],["Hibiscus sabdariffa","Zobo","Cyanidin"]]
 RECEIVE={"O-":["O-"],"O+":["O-","O+"],"A-":["O-","A-"],"A+":["O-","O+","A-","A+"],"B-":["O-","B-"],"B+":["O-","O+","B-","B+"],"AB-":["O-","A-","B-","AB-"],"AB+":["O-","O+","A-","A+","B-","B+","AB-","AB+"]}
-SCHEDULE=[(0,"Birth","BCG, OPV0, HepB0"),(42,"6 Weeks","Penta1, OPV1, PCV1, Rota1, IPV1"),(70,"10 Weeks","Penta2, OPV2, PCV2, Rota2"),(98,"14 Weeks","Penta3, OPV3, PCV3, Rota3, IPV2"),(180,"6 Months","Vitamin A"),(270,"9 Months","Measles1, Yellow Fever, Meningitis"),(365,"12 Months","Vitamin A"),(450,"15 Months","Measles2")]
-menu=st.sidebar.selectbox("Menu",["Dashboard","Immunization Tracker","Pregnancy Calculator","Fever Checker","Sugar Checker","Blood Group Checker","Genotype Checker","Health Score","Share BIO","Ask BIO","Quiz","BMI Calculator","BP Checker","Water Calculator","Compound","Papers","African Plants","Feedback","About BIO"])
+SCHEDULE=[(0,"Birth","BCG, OPV0, HepB0"),(42,"6 Weeks","Penta1, OPV1, PCV1, Rota1"),(70,"10 Weeks","Penta2, OPV2, PCV2, Rota2"),(98,"14 Weeks","Penta3, OPV3, PCV3, Rota3"),(270,"9 Months","Measles1, Yellow Fever"),(450,"15 Months","Measles2")]
+menu=st.sidebar.selectbox("Menu",["Dashboard","MUAC Checker","Immunization Tracker","Pregnancy Calculator","Fever Checker","Sugar Checker","Blood Group Checker","Genotype Checker","Health Score","Share BIO","Ask BIO","Quiz","BMI Calculator","BP Checker","Water Calculator","Compound","Papers","African Plants","Feedback","About BIO"])
 if menu=="Dashboard":
-    st.success("BIO v4.6 Immunization Tracker don land!")
+    st.success("BIO v4.7 MUAC Checker don land!")
     st.info("Daily Health Tip: "+TIPS[datetime.date.today().timetuple().tm_yday%len(TIPS)])
-    a,b,c,d=st.columns(4); a.metric("Immunization","9 months"); b.metric("Pregnancy","40 weeks"); c.metric("Fever","38C+"); d.metric("Version","4.6")
+    a,b,c,d=st.columns(4); a.metric("MUAC Green","12.5cm+"); b.metric("Immunization","9 months"); c.metric("Fever","38C+"); d.metric("Version","4.7")
     st.code("https://miracle-bio-app.streamlit.app/")
-elif menu=="Immunization Tracker":
-    st.header("Pikin Immunization Tracker - Nigeria NPI")
-    st.info("Vaccine free for Primary Health Centre. Carry immunization card.")
+elif menu=="MUAC Checker":
+    st.header("MUAC Pikin Nutrition Checker")
+    st.info("For pikin 6 months to 5 years. Measure middle of left upper arm, no tight, no loose.")
     name=st.text_input("Pikin Name","Baby Miracle")
+    age=st.number_input("Age (months)",0,72,18)
+    muac=st.number_input("MUAC (cm)",5.0,25.0,11.0,step=0.1)
+    swelling=st.selectbox("Leg/foot swelling both sides?",["No","Yes"])
+    if st.button("Check MUAC"):
+        if muac<11.5: result="RED - Severe Malnutrition"
+        elif muac<12.5: result="YELLOW - Moderate Malnutrition"
+        else: result="GREEN - Normal"
+        if swelling=="Yes": result="RED - Severe Malnutrition (Swelling)"
+        a,b=st.columns(2); a.metric("MUAC",f"{muac:.1f} cm"); b.metric("Result",result)
+        if "RED" in result:
+            st.error(f"{name}: RED danger. Go hospital / nutrition centre TODAY. No wait. Pikin need therapeutic food and medical check.")
+        elif "YELLOW" in result:
+            st.warning(f"{name}: YELLOW. Go PHC clinic this week, add egg, beans, groundnut, milk, moringa to food, check again every week.")
+        else:
+            st.success(f"{name}: GREEN normal My King. Continue balanced food, immunization, deworm as clinic direct.")
+        if age<6: st.warning("Under 6 months MUAC no be main test, go clinic for weight/breastfeeding check.")
+        st.info("Danger signs: no appetite, vomit everything, fever, hard breathing, very weak, swelling = hospital sharp.")
+        st.dataframe(pd.DataFrame({"MUAC cm":["Below 11.5","11.5 - 12.4","12.5 and above"],"Colour":["RED","YELLOW","GREEN"],"Meaning":["Severe","Moderate","Normal"]}))
+        msg=f"BIO MUAC {name} {age} months {muac:.1f}cm {result}\nhttps://miracle-bio-app.streamlit.app/"
+        st.code(msg); st.write("Share: https://wa.me/?text="+urllib.parse.quote(msg))
+        st.download_button("Download MUAC Result",msg,"BIO_MUAC.txt")
+elif menu=="Immunization Tracker":
     birth=st.date_input("Birth Date",value=datetime.date.today()-datetime.timedelta(days=42))
     if st.button("Check Immunization"):
-        age=(datetime.date.today()-birth).days
-        st.success(f"{name} age: {age} days = {age//7} weeks {age%7} days = {age/30.44:.1f} months")
-        rows=[]; nxt=None
-        for days,label,vacc in SCHEDULE:
-            due=birth+datetime.timedelta(days=days)
-            status="Due / Past - confirm card" if due<=datetime.date.today() else "Upcoming"
-            if status=="Upcoming" and nxt is None: nxt=(label,vacc,due)
-            rows.append({"Age":label,"Vaccine":vacc,"Date":due.strftime("%d %b %Y"),"Status":status})
-        st.dataframe(pd.DataFrame(rows))
-        if nxt: st.info(f"Next vaccine: {nxt[0]} {nxt[1]} on {nxt[2].strftime('%d %B %Y')} ({(nxt[2]-datetime.date.today()).days} days remain)")
-        else: st.success("Schedule complete for this list. Confirm for clinic.")
-        st.warning("If pikin miss date, no restart - go PHC make dem catch up. Small fever after vaccine common, danger sign go hospital.")
-        msg=f"BIO Immunization {name} age {age//7} weeks Next: {nxt[0]+' '+nxt[1]+' '+str(nxt[2]) if nxt else 'Complete'}\nhttps://miracle-bio-app.streamlit.app/"
-        st.code(msg); st.write("Share: https://wa.me/?text="+urllib.parse.quote(msg))
-        st.download_button("Download Immunization",msg,"BIO_Immunization.txt")
+        age=(datetime.date.today()-birth).days; st.success(f"Age {age//7} weeks")
+        st.dataframe(pd.DataFrame([{"Age":l,"Vaccine":v,"Date":str(birth+datetime.timedelta(days=d))} for d,l,v in SCHEDULE]))
 elif menu=="Pregnancy Calculator":
     lmp=st.date_input("LMP",value=datetime.date.today()-datetime.timedelta(days=84))
     if st.button("Calculate Due Date"):
         due=lmp+datetime.timedelta(days=280); days=(datetime.date.today()-lmp).days
-        st.success(f"Due {due.strftime('%d %B %Y')} | {days//7} weeks {days%7} days")
+        st.success(f"Due {due.strftime('%d %B %Y')} | {days//7} weeks")
 elif menu=="Fever Checker":
     value=st.number_input("Temperature C",30.0,45.0,38.5)
-    if st.button("Check Fever"): st.success(f"{value:.1f}C = {value*9/5+32:.1f}F {'Fever' if value>=38 else 'Normal'}")
+    if st.button("Check Fever"): st.success(f"{value:.1f}C {'Fever' if value>=38 else 'Normal'}")
 elif menu=="Sugar Checker":
     value=st.number_input("Fasting Sugar mg/dL",1.0,600.0,90.0)
     if st.button("Check Sugar"): st.success(f"{value:.0f} mg/dL {'Normal' if value<100 else 'Check'}")
@@ -88,9 +97,9 @@ elif menu=="Health Score":
         bmi=weight/(height*height); total=(25 if 18.5<=bmi<25 else 10)+(25 if sys<120 and dia<80 else 10)+round(min(water/(weight*33/1000),1)*25)+(25 if 7<=sleep<=9 else 10)
         st.success(f"Health Score: {total}/100"); st.progress(total/100)
 elif menu=="Share BIO":
-    msg="BIO v4.6 Immunization + Pregnancy\nhttps://miracle-bio-app.streamlit.app/"; st.code(msg); st.write("https://wa.me/?text="+urllib.parse.quote(msg))
+    msg="BIO v4.7 MUAC + Immunization\nhttps://miracle-bio-app.streamlit.app/"; st.code(msg); st.write("https://wa.me/?text="+urllib.parse.quote(msg))
 elif menu=="Ask BIO":
-    q=st.text_input("Question","wetin be immunization")
+    q=st.text_input("Question","wetin be muac")
     if st.button("Ask"):
         ans=next((v for k,v in ANS.items() if k in q.lower()),None); st.success(ans) if ans else show_papers(q)
 elif menu=="Quiz":
@@ -113,11 +122,10 @@ elif menu=="Compound":
     name=st.text_input("Compound","Quercetin")
     if st.button("Search"): show_compound(name)
 elif menu=="Papers":
-    q=st.text_input("Topic","immunization Nigeria")
+    q=st.text_input("Topic","malnutrition MUAC Nigeria")
     if st.button("Search"): show_papers(q)
 elif menu=="African Plants": st.dataframe(pd.DataFrame(PLANTS,columns=["Plant","Common","Compound"]))
 elif menu=="Feedback":
     name=st.text_input("Name","My King")
     if st.button("Submit Feedback"): st.success("Thank you "+name); st.balloons()
-else: st.success("BIO v4.6 Built in Nigeria, for the World")
-
+else: st.success("BIO v4.7 Built in Nigeria, for the World")
