@@ -1,13 +1,13 @@
 import streamlit as st, urllib.parse, urllib.request, json, re, html, datetime
 import pandas as pd
-st.set_page_config(page_title="BIO v5.3", layout="wide")
+st.set_page_config(page_title="BIO v5.4", layout="wide")
 st.title("BIO - Bio Intelligent Oracle")
 st.write("Unveiling the Mystery of Life. Built in Nigeria, for the World")
 def show_table(df):
     df=df.copy(); df.index=range(1,len(df)+1); df.index.name="No"; st.dataframe(df)
-TIPS=["Carry your Health Passport.","Check sugar, know number.","Know emergency sign.","Know your cycle.","Test malaria before drug.","Waka 30 minutes."]
+TIPS=["Rest mind, rest body.","Carry Health Passport.","Check sugar.","Know emergency sign.","Waka for sun small.","Talk to person wey you trust."]
 def get_json(url):
-    req=urllib.request.Request(url,headers={"User-Agent":"BIO/5.3"})
+    req=urllib.request.Request(url,headers={"User-Agent":"BIO/5.4"})
     with urllib.request.urlopen(req,timeout=25) as r: return json.loads(r.read().decode())
 def clean(t): return re.sub(r"<[^>]+>","",html.unescape(t or "")).strip()
 @st.cache_data(ttl=3600)
@@ -23,40 +23,52 @@ def show_compound(name):
 def papers(q): return get_json(f"https://www.ebi.ac.uk/europepmc/webservices/rest/search?query={urllib.parse.quote(q)}&format=json&pageSize=10")["resultList"]["result"]
 def show_papers(q):
     for r in papers(q): st.subheader(clean(r.get("title"))); st.write(clean(r.get("authorString")),r.get("pubYear",""))
-ANS={"passport":"Health Passport na your card.","sugar":"Fasting below 100 normal.","emergency":"Go hospital sharp.","period":"Cycle 21-35 days.","malaria":"Test RDT first."}
-QUIZ=[("Fasting sugar?",["Below 100","200","300","500"],"Below 100"),("BP normal?",["Below 120/80","160/100","180/120","140/90"],"Below 120/80"),("BMI normal?",["18.5-24.9","30+","10","40"],"18.5-24.9"),("Malaria?",["Plasmodium","Bacteria","Virus","Fungus"],"Plasmodium"),("Genotype risk?",["AS + AS","AA + AA","AA + AS","None"],"AS + AS")]
+ANS={"mood":"Sleep, waka, talk to trusted person.","stress":"Breathe 4-4-4, rest.","sleep":"7-9 hours for adult.","passport":"One health card.","sugar":"Fasting below 100.","malaria":"Test first."}
+QUIZ=[("Adult sleep?",["7-9 hours","2 hours","20 hours","No sleep"],"7-9 hours"),("Stress help?",["Breathe slow","Alcohol","Isolate","No food"],"Breathe slow"),("Fasting sugar?",["Below 100","200","300","500"],"Below 100"),("BP normal?",["Below 120/80","160/100","180/120","150/95"],"Below 120/80"),("Malaria?",["Plasmodium","Bacteria","Virus","Fungus"],"Plasmodium")]
 PLANTS=[["Moringa oleifera","Moringa","Quercetin"],["Azadirachta indica","Neem","Azadirachtin"],["Curcuma longa","Turmeric","Curcumin"],["Hibiscus sabdariffa","Zobo","Cyanidin"]]
-menu=st.sidebar.selectbox("Menu",["Dashboard","Health Passport","Sugar Checker","Emergency Checker","Period Calculator","Malaria Checker","ORS Checker","MUAC Checker","Immunization Tracker","Pregnancy Calculator","Fever Checker","Genotype Checker","Share BIO","Ask BIO","Quiz","BMI Calculator","BP Checker","Compound","Papers","African Plants","Feedback","About BIO"])
+menu=st.sidebar.selectbox("Menu",["Dashboard","Mood Checker","Health Passport","Sugar Checker","Emergency Checker","Period Calculator","Malaria Checker","ORS Checker","MUAC Checker","Immunization Tracker","Pregnancy Calculator","Fever Checker","Genotype Checker","Share BIO","Ask BIO","Quiz","BMI Calculator","BP Checker","Compound","Papers","African Plants","Feedback","About BIO"])
 if menu=="Dashboard":
-    st.success("BIO v5.3 Health Passport don land!")
+    st.success("BIO v5.4 Mood Checker don land!")
     st.info("Daily Health Tip: "+TIPS[datetime.date.today().timetuple().tm_yday%len(TIPS)])
-    a,b,c,d=st.columns(4); a.metric("Passport","One Card"); b.metric("Emergency","Go Hospital"); c.metric("Sugar","Fasting <100"); d.metric("Version","5.3")
-    show_table(pd.DataFrame({"Feature":["Health Passport","Sugar Checker","Emergency Checker","Period Calculator"],"Use":["One card","Diabetes","First aid","Cycle"]}))
+    a,b,c,d=st.columns(4); a.metric("Mood","Rest Mind"); b.metric("Passport","One Card"); c.metric("Emergency","Go Hospital"); d.metric("Version","5.4")
+    show_table(pd.DataFrame({"Feature":["Mood Checker","Health Passport","Sugar Checker","Emergency Checker"],"Use":["Mind health","One card","Diabetes","First aid"]}))
+elif menu=="Mood Checker":
+    st.header("Mood & Stress Checker")
+    st.info("No shame for mind health. This na check-in, no be diagnosis.")
+    name=st.text_input("Name","My King")
+    sleep=st.number_input("Sleep last night (hours)",0.0,16.0,7.0,step=0.5)
+    stress=st.slider("Stress level 0-10",0,10,4)
+    mood=st.selectbox("Mood today",["Happy","Okay","Sad","Very sad / empty"])
+    appetite=st.selectbox("Appetite",["Normal","Small","No appetite / too much"])
+    energy=st.selectbox("Energy",["Good","Tired","Very weak"])
+    support=st.selectbox("Person to talk to?",["Yes","No"])
+    harm=st.selectbox("Thought to harm yourself?",["No","Yes"])
+    if st.button("Check Mood"):
+        score=0
+        if sleep<6: score+=2
+        elif sleep<7: score+=1
+        score+=2 if stress>=8 else 1 if stress>=5 else 0
+        score+=2 if mood.startswith("Very") else 1 if mood=="Sad" else 0
+        score+=1 if appetite!="Normal" else 0
+        score+=1 if energy!="Good" else 0
+        score+=1 if support=="No" else 0
+        result="RED" if harm=="Yes" or score>=6 else "YELLOW" if score>=3 else "GREEN"
+        a,b=st.columns(2); a.metric("Score",f"{score}/9"); b.metric("Result",result)
+        if harm=="Yes":
+            st.error(f"{name}, abeg no stay alone now. Tell trusted person near you sharp, go nearest hospital/emergency, or call local emergency. Your life matter, help dey.")
+        elif result=="RED": st.error(f"{name}: Mind don heavy. Talk to trusted person today, clinic/counsellor soon, rest, no alcohol.")
+        elif result=="YELLOW": st.warning(f"{name}: Stress dey show. Sleep, waka, reduce load small, talk to person.")
+        else: st.success(f"{name}: GREEN check-in. Continue sleep, waka, good people around you.")
+        st.info("Breathing 4-4-4: breathe in 4 seconds, hold 4, breathe out 4. Repeat 4 times.")
+        rows=[["Sleep",f"{sleep:g} hours","Aim 7-9 hours"],["Stress",str(stress)+"/10","Breathe, rest, one task at a time"],["Mood",mood,"Talk, sun, waka"],["Appetite",appetite,"Small regular food, water"],["Energy",energy,"Rest, check fever/sugar if weak"],["Support",support,"Trusted person na medicine too"]]
+        show_table(pd.DataFrame(rows,columns=["Area","Your Answer","Advice"]))
+        msg=f"BIO Mood {name} Score {score}/9 {result} Sleep {sleep:g}h Stress {stress}/10\nhttps://miracle-bio-app.streamlit.app/"
+        st.code(msg); st.write("Share: https://wa.me/?text="+urllib.parse.quote(msg))
+        st.download_button("Download Mood Result",msg,"BIO_Mood.txt")
 elif menu=="Health Passport":
-    st.header("BIO Health Passport")
-    st.info("Fill am, download am, keep for phone. Confirm genotype/blood group for lab.")
-    name=st.text_input("Full Name","My King"); age=st.number_input("Age",1,120,30)
-    sex=st.selectbox("Sex",["Male","Female"]); genotype=st.selectbox("Genotype",["AA","AS","SS","AC","No know"])
-    blood=st.selectbox("Blood Group",["O+","O-","A+","A-","B+","B-","AB+","AB-","No know"])
-    w=st.number_input("Weight kg",20.0,200.0,70.0); h=st.number_input("Height m",1.0,2.5,1.75)
-    sys=st.number_input("BP Systolic",70,250,110); dia=st.number_input("BP Diastolic",40,150,70)
-    sugar=st.number_input("Fasting Sugar mg/dL",40.0,600.0,90.0)
-    allergy=st.text_input("Allergy","None known"); emergency=st.text_input("Emergency Contact","Mama - 0800")
+    name=st.text_input("Name","My King"); genotype=st.selectbox("Genotype",["AA","AS","SS"]); blood=st.selectbox("Blood",["O+","A+","B+","AB+"])
     if st.button("Create Health Passport"):
-        bmi=w/(h*h)
-        bmi_s="GREEN" if 18.5<=bmi<25 else "YELLOW" if bmi<30 else "RED"
-        bp_s="GREEN" if sys<120 and dia<80 else "YELLOW" if sys<140 and dia<90 else "RED"
-        sugar_s="GREEN" if 70<=sugar<100 else "YELLOW" if sugar<126 else "RED"
-        geno_s="GREEN" if genotype=="AA" else "YELLOW" if genotype in ["AS","AC","No know"] else "RED"
-        rows=[["Name",name,"-"],["Age / Sex",f"{age} / {sex}","-"],["Genotype",genotype,geno_s],["Blood Group",blood,"-"],["BMI",f"{bmi:.1f}",bmi_s],["BP",f"{sys}/{dia}",bp_s],["Fasting Sugar",f"{sugar:g}",sugar_s],["Allergy",allergy,"-"],["Emergency Contact",emergency,"-"]]
-        st.success(f"BIO HEALTH PASSPORT - {name}")
-        a,b,c=st.columns(3); a.metric("BMI",f"{bmi:.1f}",bmi_s); b.metric("BP",f"{sys}/{dia}",bp_s); c.metric("Sugar",f"{sugar:g}",sugar_s)
-        show_table(pd.DataFrame(rows,columns=["Item","Result","Status"]))
-        if "RED" in [bmi_s,bp_s,sugar_s,geno_s]: st.warning("RED dey inside: clinic follow up, no panic, confirm result.")
-        else: st.success("No RED for passport. Continue healthy life, check again regular.")
-        card="BIO HEALTH PASSPORT\n"+"\n".join(f"{i}. {r[0]}: {r[1]} {r[2]}" for i,r in enumerate(rows,1))+"\nhttps://miracle-bio-app.streamlit.app/"
-        st.code(card); st.write("Share: https://wa.me/?text="+urllib.parse.quote(card))
-        st.download_button("Download Health Passport",card,"BIO_Health_Passport.txt")
+        show_table(pd.DataFrame({"Item":["Name","Genotype","Blood"],"Result":[name,genotype,blood]}))
 elif menu=="Sugar Checker":
     value=st.number_input("Fasting Sugar",40.0,600.0,90.0)
     if st.button("Check Sugar"): st.success(f"{value:g} {'GREEN' if value<100 else 'YELLOW' if value<126 else 'RED'}")
@@ -88,9 +100,9 @@ elif menu=="Genotype Checker":
         combos=["".join(sorted(a+b)) for a in father for b in mother]
         show_table(pd.DataFrame({"Genotype":["AA","AS","SS"],"Chance %":[combos.count(g)*25 for g in ["AA","AS","SS"]]}))
 elif menu=="Share BIO":
-    msg="BIO v5.3 Health Passport\nhttps://miracle-bio-app.streamlit.app/"; st.code(msg); st.write("https://wa.me/?text="+urllib.parse.quote(msg))
+    msg="BIO v5.4 Mood + Passport\nhttps://miracle-bio-app.streamlit.app/"; st.code(msg); st.write("https://wa.me/?text="+urllib.parse.quote(msg))
 elif menu=="Ask BIO":
-    q=st.text_input("Question","wetin be passport")
+    q=st.text_input("Question","wetin be stress")
     if st.button("Ask"):
         ans=next((v for k,v in ANS.items() if k in q.lower()),None); st.success(ans) if ans else show_papers(q)
 elif menu=="Quiz":
@@ -110,10 +122,10 @@ elif menu=="Compound":
     name=st.text_input("Compound","Quercetin")
     if st.button("Search"): show_compound(name)
 elif menu=="Papers":
-    q=st.text_input("Topic","health passport Nigeria")
+    q=st.text_input("Topic","mental health Nigeria")
     if st.button("Search"): show_papers(q)
 elif menu=="African Plants": show_table(pd.DataFrame(PLANTS,columns=["Plant","Common","Compound"]))
 elif menu=="Feedback":
     name=st.text_input("Name","My King")
     if st.button("Submit Feedback"): st.success("Thank you "+name); st.balloons()
-else: st.success("BIO v5.3 Built in Nigeria, for the World")
+else: st.success("BIO v5.4 Built in Nigeria, for the World")
