@@ -1,145 +1,178 @@
-import streamlit as st, urllib.parse, urllib.request, json, re, html, datetime
-import pandas as pd
+import sqlite3, re, io
 from collections import Counter
-st.set_page_config(page_title="BIO v7.6", layout="wide")
+from urllib.parse import quote
+import numpy as np, pandas as pd, requests, streamlit as st
+
+st.set_page_config(page_title="BIO v8 All-In-One", layout="wide")
 st.title("BIO - Bio Intelligent Oracle")
-st.write("Unveiling the Mystery of Life. Built in Nigeria, for the World")
-def show_table(df):
-    df=df.copy(); df.index=range(1,len(df)+1); df.index.name="No"; st.dataframe(df)
-def money(n): return f"N{n:,.0f}"
-TIPS=["Calculate profit before you start business.","Plant tree cool environment.","Goat need clean water.","Check BP weekly.","No take drug anyhow."]
-def get_json(url):
-    req=urllib.request.Request(url,headers={"User-Agent":"BIO/7.6"})
-    with urllib.request.urlopen(req,timeout=25) as r: return json.loads(r.read().decode())
-def clean(t): return re.sub(r"<[^>]+>","",html.unescape(t or "")).strip()
-def show_compound(name):
-    s=urllib.parse.quote(name.strip()); props="MolecularFormula,MolecularWeight,XLogP,TPSA,SMILES,IUPACName"
-    p=get_json(f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{s}/property/{props}/JSON")["PropertyTable"]["Properties"][0]
-    cid=get_json(f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{s}/cids/JSON")["IdentifierList"]["CID"][0]
-    st.success(f"{name} CID {cid}"); st.image(f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/{cid}/PNG")
-    show_table(pd.DataFrame({"Item":list(p.keys()),"Value":[str(v) for v in p.values()]}))
-def show_papers(q):
-    for r in get_json(f"https://www.ebi.ac.uk/europepmc/webservices/rest/search?query={urllib.parse.quote(q)}&format=json&pageSize=10")["resultList"]["result"]:
-        st.subheader(clean(r.get("title"))); st.write(clean(r.get("authorString")),r.get("pubYear",""))
-def show_protein(name):
-    fields="accession,protein_name,gene_names,organism_name,length,sequence"
-    r=get_json(f"https://rest.uniprot.org/uniprotkb/search?query={urllib.parse.quote(name+' AND organism_id:9606')}&format=json&size=1&fields={fields}")["results"][0]
-    acc=r["primaryAccession"]; seq=r["sequence"]["value"]; pname=r["proteinDescription"]["recommendedName"]["fullName"]["value"]
-    st.success(f"{pname} | {acc} | {len(seq)} aa"); st.code(seq[:200])
-    counts=Counter(seq); df=pd.DataFrame({"Amino Acid":list(counts.keys()),"Count":list(counts.values())})
-    st.bar_chart(df.set_index("Amino Acid")["Count"],sort=False)
-def bp_level(s,d): return "RED" if s>=140 or d>=90 else "YELLOW" if s>=130 or d>=85 else "GREEN"
-ZONES={"North West":["Sahel Savannah","June to September","Millet sorghum"],"North Central":["Guinea Savannah","April to October","Maize yam"],"South West":["Rainforest","March to November","Cocoa cassava"]}
-CITIES={"Kaduna":"North West","Abuja":"North Central","Lagos":"South West"}
-ANIMALS={"Goat":["Capra aegagrus hircus","Grass","PPR"],"Chicken":["Gallus gallus","Mash","Newcastle"],"Catfish":["Clarias gariepinus","Feed","Poor water"]}
-DRUGS={"Paracetamol":["Pain fever","Max 4000mg/day"]}
-GENES={"INS":["Insulin","Chromosome 11","Diabetes"]}
-QUIZ=[("Profit formula?",["Revenue-Cost","Cost-Revenue","Revenue+Cost","Cost only"],"Revenue-Cost"),("Kaduna zone?",["North West","South East","South South","North East"],"North West"),("Goat?",["Capra","Bos","Clarias","Gallus"],"Capra"),("INS?",["Insulin","Bone","Fat","Hair"],"Insulin"),("Break even?",["Profit zero","Loss big","Revenue zero","Cost zero"],"Profit zero")]
-DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"]
-def oracle(q):
-    low=q.lower(); city=next((k for k in CITIES if k.lower() in low),None)
-    if city: show_table(pd.DataFrame({"Item":["City","Zone","Vegetation","Rain","Crop"],"Result":[city,CITIES[city]]+ZONES[CITIES[city]]}))
-    elif "poultry" in low or "chicken business" in low: st.success("Use BIO Business Poultry Profit Calculator")
-    elif "insulin" in low: show_protein("Insulin")
-    else: show_papers(q)
-    st.balloons()
-menu=st.sidebar.selectbox("Menu",["BIO Big Dashboard","BIO Business Intelligence","Environment & Climate Intelligence","Animal & Plant Intelligence","Medicine & Drug Intelligence","Gene & DNA Intelligence","Protein Intelligence","BP Weekly Tracker","Weekly BIO Tracker","Genotype Checker","Share BIO","Ask BIO","Quiz","BMI Calculator","BP Checker","Compound","Papers","Feedback","About BIO"])
-if menu=="BIO Big Dashboard":
-    st.success("BIO v7.6 Business Intelligence don land!")
-    st.info("Daily BIO Tip: "+TIPS[datetime.date.today().timetuple().tm_yday%len(TIPS)])
-    a,b,c,d=st.columns(4); a.metric("Business","Profit"); b.metric("Environment","Live"); c.metric("Animal","Live"); d.metric("Version","7.6")
-    a,b,c,d=st.columns(4); a.metric("Medicine","Drug"); b.metric("Gene DNA","Live"); c.metric("Protein","UniProt"); d.metric("Food","Nutrition")
-    show_table(pd.DataFrame({"Sector":["Business","Environment","Animal","Medicine","Gene DNA","Protein"],"Status":["Live"]*6}))
-    q=st.text_input("Search BIO Anything","Kaduna")
-    if st.button("Search BIO"):
-        try: oracle(q)
-        except Exception as e: st.error(str(e))
-elif menu=="BIO Business Intelligence":
-    tool=st.selectbox("Business Tool",["Poultry Profit Calculator","Catfish Profit Calculator","Maize Profit Calculator","General Profit Calculator"])
-    if tool=="Poultry Profit Calculator":
-        birds=st.number_input("Number of Birds",10,10000,100); chick=st.number_input("Chick Price N",0,10000,800)
-        feed=st.number_input("Feed Cost Total N",0,10000000,250000); other=st.number_input("Drug/Other Cost N",0,10000000,30000)
-        sell=st.number_input("Selling Price per Bird N",0,50000,6000); mortality=st.slider("Mortality %",0,50,5)
-        if st.button("Calculate Poultry Profit"):
-            cost=birds*chick+feed+other; alive=birds*(100-mortality)/100; revenue=alive*sell; profit=revenue-cost
-            st.success(f"Profit {money(profit)} | Revenue {money(revenue)} | Cost {money(cost)}")
-            show_table(pd.DataFrame({"Item":["Birds","Alive Birds","Total Cost","Revenue","Profit","Profit per Bird"],"Result":[birds,round(alive),money(cost),money(revenue),money(profit),money(profit/birds)]}))
-            msg=f"BIO Poultry {birds} birds Profit {money(profit)}\nhttps://miracle-bio-app.streamlit.app/"
-            st.code(msg); st.write("Share: https://wa.me/?text="+urllib.parse.quote(msg)); st.balloons()
-    elif tool=="Catfish Profit Calculator":
-        fish=st.number_input("Number of Fish",10,20000,500); finger=st.number_input("Fingerling Price N",0,5000,100)
-        feed=st.number_input("Feed Cost Total N",0,20000000,400000); sell_kg=st.number_input("Selling Price per Kg N",0,20000,3500)
-        weight=st.number_input("Average Weight Kg",0.1,5.0,1.0); mortality=st.slider("Mortality %",0,50,10)
-        if st.button("Calculate Catfish Profit"):
-            cost=fish*finger+feed; revenue=fish*(100-mortality)/100*weight*sell_kg; profit=revenue-cost
-            st.success(f"Profit {money(profit)} Revenue {money(revenue)} Cost {money(cost)}")
-            show_table(pd.DataFrame({"Item":["Fish","Total Cost","Revenue","Profit"],"Result":[fish,money(cost),money(revenue),money(profit)]})); st.balloons()
-    elif tool=="Maize Profit Calculator":
-        hectares=st.number_input("Hectares",0.1,100.0,1.0); cost_ha=st.number_input("Cost per Hectare N",0,5000000,450000)
-        bags=st.number_input("Bags per Hectare",1,100,30); price=st.number_input("Price per Bag N",0,500000,60000)
-        if st.button("Calculate Maize Profit"):
-            cost=hectares*cost_ha; revenue=hectares*bags*price; profit=revenue-cost
-            st.success(f"Profit {money(profit)} Revenue {money(revenue)} Cost {money(cost)}")
-            show_table(pd.DataFrame({"Item":["Hectares","Total Cost","Revenue","Profit"],"Result":[hectares,money(cost),money(revenue),money(profit)]})); st.balloons()
+st.caption("Unveiling the Mystery of Life. Built in Nigeria, for the World.")
+
+@st.cache_resource
+def db():
+    c=sqlite3.connect("bio.db",check_same_thread=False)
+    c.execute("CREATE TABLE IF NOT EXISTS records(id INTEGER PRIMARY KEY,module TEXT,name TEXT,external_id TEXT,details TEXT,evidence TEXT,UNIQUE(module,external_id))")
+    c.commit(); return c
+DB=db()
+def save(m,n,i,d,e):
+    DB.execute("INSERT OR IGNORE INTO records(module,name,external_id,details,evidence) VALUES(?,?,?,?,?)",(m,n,str(i),str(d),e)); DB.commit()
+def records(): return pd.read_sql("SELECT * FROM records ORDER BY id DESC",DB)
+def get_json(url,params=None):
+    r=requests.get(url,params=params,timeout=25,headers={"User-Agent":"BIO/8.0"}); r.raise_for_status(); return r.json()
+def clean(t): return re.sub(r"<[^>]+>","",t or "").strip()
+def table(rows): st.dataframe(pd.DataFrame(rows),use_container_width=True)
+
+CODONS={"UUU":"F","UUC":"F","UUA":"L","UUG":"L","CUU":"L","CUC":"L","CUA":"L","CUG":"L","AUU":"I","AUC":"I","AUA":"I","AUG":"M","GUU":"V","GUC":"V","GUA":"V","GUG":"V","UCU":"S","UCC":"S","UCA":"S","UCG":"S","CCU":"P","CCC":"P","CCA":"P","CCG":"P","ACU":"T","ACC":"T","ACA":"T","ACG":"T","GCU":"A","GCC":"A","GCA":"A","GCG":"A","UAU":"Y","UAC":"Y","UAA":"*","UAG":"*","CAU":"H","CAC":"H","CAA":"Q","CAG":"Q","AAU":"N","AAC":"N","AAA":"K","AAG":"K","GAU":"D","GAC":"D","GAA":"E","GAG":"E","UGU":"C","UGC":"C","UGA":"*","UGG":"W","CGU":"R","CGC":"R","CGA":"R","CGG":"R","AGU":"S","AGC":"S","AGA":"R","AGG":"R","GGU":"G","GGC":"G","GGA":"G","GGG":"G"}
+def analyze_dna(s):
+    seq="".join(s.upper().split()); bad=set(seq)-set("ACGTN")
+    if not seq or bad: raise ValueError(f"Invalid DNA: {sorted(bad)}")
+    mrna=seq.replace("T","U"); valid=[b for b in seq if b!="N"]
+    return {"Length":len(seq),"GC%":round((valid.count("G")+valid.count("C"))/len(valid)*100,2),
+    "Composition":dict(Counter(seq)),"Reverse Complement":seq.translate(str.maketrans("ACGTN","TGCAN"))[::-1],
+    "mRNA":mrna,"Protein":"".join(CODONS.get(mrna[i:i+3],"X") for i in range(0,len(mrna)-2,3))}
+
+def papers(q):
+    d=get_json("https://www.ebi.ac.uk/europepmc/webservices/rest/search",{"query":q,"format":"json","pageSize":10,"resultType":"core"})
+    return [{"ID":x.get("id",""),"Title":clean(x.get("title")),"Authors":x.get("authorString",""),"Year":x.get("pubYear",""),"DOI":x.get("doi",""),"Abstract":clean(x.get("abstractText"))} for x in d.get("resultList",{}).get("result",[]) if x.get("title")]
+def compound(name):
+    p="MolecularFormula,MolecularWeight,XLogP,TPSA,HBondDonorCount,HBondAcceptorCount,RotatableBondCount,CanonicalSMILES,IUPACName"
+    d=get_json(f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{quote(name)}/property/{p}/JSON")
+    rows=d.get("PropertyTable",{}).get("Properties",[])
+    if not rows: raise ValueError("Compound not found")
+    return rows[0]
+def protein(q):
+    f="accession,protein_name,gene_names,organism_name,length,cc_function,sequence"
+    d=get_json("https://rest.uniprot.org/uniprotkb/search",{"query":f"{q} AND organism_id:9606","format":"json","size":1,"fields":f})
+    if not d.get("results"): raise ValueError("Protein not found")
+    x=d["results"][0]; seq=x["sequence"]["value"]; fn=""
+    for c in x.get("comments",[]):
+        if c.get("commentType")=="FUNCTION" and c.get("texts"): fn=c["texts"][0].get("value","")
+    g=x.get("genes",[])
+    return {"Accession":x["primaryAccession"],"Name":x["proteinDescription"]["recommendedName"]["fullName"]["value"],
+    "Gene":g[0].get("geneName",{}).get("value","") if g else "","Organism":x.get("organism",{}).get("scientificName",""),
+    "Length":len(seq),"Function":fn,"Sequence":seq}
+
+menu=st.sidebar.selectbox("BIO Modules",["Dashboard","Research Intelligence","Compound & Drug Discovery","Protein Intelligence","Bioinformatics","Biotechnology","Biochemometrics & Multi-Omics","Agriculture & Environment","AI Intelligence","Health Assistant","Business & Education","Reports & Records","About BIO"])
+
+try:
+    if menu=="Dashboard":
+        r=records(); a,b,c,d=st.columns(4)
+        a.metric("Records",len(r)); b.metric("Modules Live",15); c.metric("APIs","EuropePMC PubChem UniProt"); d.metric("Version","8.0")
+        table({"Area":["Biomedical","Bioinformatics","Protein","Drug Discovery","Biotechnology","Agriculture/Environment","Biochemometrics","AI","Health","Reports"],"Status":["Live"]*10})
+        if len(r): st.dataframe(r,use_container_width=True)
+
+    elif menu=="Research Intelligence":
+        q=st.text_input("Topic","malaria Nigeria Lassa fever")
+        if st.button("Search Papers"):
+            for p in papers(q):
+                save("Research",p["Title"],p["ID"],p["DOI"],"published_evidence")
+                st.subheader(p["Title"]); st.write(p["Authors"],p["Year"],"DOI:",p["DOI"])
+                with st.expander("Abstract"): st.write(p["Abstract"] or "No abstract returned.")
+
+    elif menu=="Compound & Drug Discovery":
+        name=st.text_input("Compound","Quercetin")
+        if st.button("Search PubChem"):
+            c=compound(name); st.session_state.compound=(name,c); save("Compound",name,c["CID"],c.get("MolecularFormula"),"published_evidence")
+        if "compound" in st.session_state:
+            name,c=st.session_state.compound; st.success(f"{name} CID {c['CID']}")
+            st.image(f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/{c['CID']}/PNG")
+            table({"Property":list(c.keys()),"Value":[str(v) for v in c.values()]})
+            checks={"MW <=500":c.get("MolecularWeight",999)<=500,"LogP <=5":c.get("XLogP",99)<=5,
+            "HBD <=5":c.get("HBondDonorCount",99)<=5,"HBA <=10":c.get("HBondAcceptorCount",99)<=10,"TPSA <=140":c.get("TPSA",999)<=140}
+            table({"ADMET Screen":list(checks.keys()),"Pass":list(checks.values())})
+            st.warning(f"Lipinski/ADMET violations: {list(checks.values()).count(False)}. Computational prediction, requires experimental validation.")
+
+    elif menu=="Protein Intelligence":
+        q=st.text_input("Protein","Insulin")
+        if st.button("Search UniProt"):
+            p=protein(q); st.session_state.protein=p; save("Protein",p["Name"],p["Accession"],p["Gene"],"published_evidence")
+        if "protein" in st.session_state:
+            p=st.session_state.protein; st.success(f"{p['Name']} | {p['Accession']} | {p['Length']} aa")
+            st.write(p["Gene"],p["Organism"]); st.write(p["Function"]); st.code(p["Sequence"])
+            counts=Counter(p["Sequence"]); st.bar_chart(pd.DataFrame({"Count":counts}).sort_index())
+            st.download_button("Download FASTA",f">{p['Accession']}\n{p['Sequence']}\n",p["Accession"]+".fasta")
+
+    elif menu=="Bioinformatics":
+        seq=st.text_area("DNA / FASTA sequence","ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG")
+        if st.button("Analyze DNA"):
+            raw="".join(x.strip() for x in seq.splitlines() if not x.startswith(">"))
+            r=analyze_dna(raw); a,b=st.columns(2); a.metric("Length",r["Length"]); b.metric("GC Content",f"{r['GC%']}%")
+            st.write(r["Composition"]); st.code("Reverse Complement: "+r["Reverse Complement"])
+            st.code("mRNA: "+r["mRNA"]); st.code("Protein: "+r["Protein"])
+            save("Bioinformatics","DNA",r["Length"],r["Protein"],"computational_prediction")
+
+    elif menu=="Biotechnology":
+        tool=st.selectbox("Tool",["PCR Calculator","Fermentation Calculator","Gel Band Checker","Dilution C1V1=C2V2"])
+        if tool=="PCR Calculator":
+            cycles=st.slider("Cycles",15,40,30); copies=st.number_input("Starting copies",1,1000000,10)
+            if st.button("Calculate PCR"): st.success(f"Theoretical copies: {copies*(2**cycles):,.0f}")
+        elif tool=="Fermentation Calculator":
+            sugar=st.number_input("Sugar g/L",0.0,500.0,100.0); volume=st.number_input("Volume L",0.1,10000.0,10.0)
+            if st.button("Calculate Ethanol"): st.success(f"Theoretical ethanol: {sugar*volume*0.51:.1f} g. Practical yield lower.")
+        elif tool=="Gel Band Checker":
+            bp=st.number_input("Band size bp",50,20000,500)
+            if st.button("Interpret Band"): st.info(f"{bp} bp band. Compare with ladder and expected amplicon size.")
+        else:
+            c1=st.number_input("C1",0.001,1000.0,10.0); c2=st.number_input("C2",0.001,1000.0,1.0); v2=st.number_input("V2 mL",0.1,10000.0,100.0)
+            if st.button("Calculate Dilution"): st.success(f"Use V1 = {c2*v2/c1:.2f} mL stock, make up to {v2} mL.")
+
+    elif menu=="Biochemometrics & Multi-Omics":
+        st.write("Upload CSV with numeric columns for PCA and statistics. Sample data is labelled sample.")
+        uploaded=st.file_uploader("Upload CSV",type="csv")
+        df=pd.read_csv(uploaded) if uploaded else pd.DataFrame({"Sample":[1,2,3,4,5],"Metabolite_A":[2.1,2.4,5.1,5.4,8.2],"Metabolite_B":[1.0,1.3,3.2,3.5,6.1],"Protein_C":[4.0,4.2,2.1,2.0,1.2]})
+        st.dataframe(df,use_container_width=True)
+        numeric=df.select_dtypes(include=[np.number])
+        if st.button("Run PCA"):
+            x=numeric.values.astype(float); x=(x-x.mean(0))/(x.std(0)+1e-9)
+            u,s,vt=np.linalg.svd(x,full_matrices=False); scores=u[:,:2]*s[:2]
+            out=pd.DataFrame(scores,columns=["PC1","PC2"]); st.dataframe(out); st.scatter_chart(out,x="PC1",y="PC2")
+            st.write("Explained variance ratio:",np.round(s**2/np.sum(s**2),3).tolist())
+            st.write(numeric.describe())
+
+    elif menu=="Agriculture & Environment":
+        city=st.selectbox("City",["Kaduna","Abuja","Lagos","Kano","Enugu","Port Harcourt"])
+        data={"Kaduna":["North West","June-September","Millet sorghum maize","Drought"],"Abuja":["North Central","April-October","Maize yam cassava","Flood"],"Lagos":["South West","March-November","Cassava vegetables","Flood"],"Kano":["North West","June-September","Millet groundnut","Drought"],"Enugu":["South East","March-November","Cassava oil palm","Erosion"],"Port Harcourt":["South South","February-December","Oil palm fish","Flood pollution"]}
+        if st.button("Check Climate"):
+            table({"Item":["City","Zone","Rain Season","Best Production","Risk"],"Result":[city]+data[city]})
+        animal=st.selectbox("Animal",["Goat","Chicken","Catfish"])
+        if st.button("Check Animal"):
+            info={"Goat":"Capra aegagrus hircus. Deworm, vaccinate PPR, dry house.","Chicken":"Gallus gallus domesticus. Vaccinate Newcastle, clean litter.","Catfish":"Clarias gariepinus. Monitor water quality and feeding."}
+            st.success(info[animal])
+
+    elif menu=="AI Intelligence":
+        q=st.text_input("Ask BIO","What is evidence for moringa and diabetes?")
+        if st.button("Ask BIO"):
+            st.warning("BIO AI will search published evidence first. It will not fabricate citations.")
+            for p in papers(q)[:5]:
+                st.subheader(p["Title"]); st.write(p["Authors"],p["Year"],"DOI:",p["DOI"])
+                st.caption("Evidence level: published evidence. Read full paper before conclusion.")
+
+    elif menu=="Health Assistant":
+        topic=st.selectbox("Health Education",["Malaria","Diabetes","Hypertension","Paracetamol Safety","Genotype"])
+        info={"Malaria":"Fever, chills, headache. Test before treatment. Seek care urgently for convulsions, vomiting, weakness or confusion.",
+        "Diabetes":"Monitor glucose, medication adherence, diet, activity and foot care with clinician guidance.",
+        "Hypertension":"Check BP regularly, reduce salt, exercise, avoid smoking, take prescribed medicine consistently.",
+        "Paracetamol Safety":"Adult maximum commonly 4000 mg/day from all sources. Overdose can damage liver. Check other medicines for paracetamol.",
+        "Genotype":"AA, AS, SS counselling should be done with qualified healthcare professional before marriage or pregnancy decisions."}
+        st.info(info[topic]); st.warning("Education only. BIO does not diagnose or prescribe.")
+        s=st.number_input("Systolic",70,250,120); d=st.number_input("Diastolic",40,150,80)
+        if st.button("Check BP Category"):
+            st.success("High range: seek medical advice" if s>=140 or d>=90 else "Elevated/borderline: monitor" if s>=130 or d>=85 else "Within usual range")
+
+    elif menu=="Business & Education":
+        birds=st.number_input("Poultry birds",10,10000,100); cost=st.number_input("Total cost N",0,100000000,360000); sell=st.number_input("Sell price per bird N",0,50000,6000)
+        if st.button("Calculate Poultry Profit"): st.success(f"Revenue N{birds*sell:,.0f} Profit N{birds*sell-cost:,.0f}")
+        answer=st.radio("Quiz: Insulin gene?",["INS","HBB","BRCA1","TP53"])
+        if st.button("Submit Quiz"): st.success("Correct" if answer=="INS" else "Wrong. Answer: INS")
+
+    elif menu=="Reports & Records":
+        r=records(); st.dataframe(r,use_container_width=True)
+        st.download_button("Download CSV Report",r.to_csv(index=False),"bio_report.csv","text/csv")
+        report="# BIO Report\n\nUnveiling the Mystery of Life.\n\nRecords: "+str(len(r))+"\n\nLimitations: Computational predictions require experimental validation.\n"
+        st.download_button("Download Markdown Report",report,"bio_report.md","text/markdown")
+
     else:
-        revenue=st.number_input("Revenue N",0,100000000,1000000); cost=st.number_input("Total Cost N",0,100000000,700000)
-        if st.button("Calculate Profit"):
-            profit=revenue-cost; margin=profit/revenue*100 if revenue else 0
-            st.success(f"Profit {money(profit)} Margin {margin:.1f}%")
-elif menu=="Environment & Climate Intelligence":
-    city=st.selectbox("City",list(CITIES.keys()))
-    if st.button("Check Climate"): show_table(pd.DataFrame({"Item":["City","Zone","Vegetation","Rain","Crop"],"Result":[city,CITIES[city]]+ZONES[CITIES[city]]}))
-elif menu=="Animal & Plant Intelligence":
-    animal=st.selectbox("Animal",list(ANIMALS.keys()))
-    if st.button("Check Animal"): show_table(pd.DataFrame({"Item":["Animal","Scientific","Feed","Disease"],"Result":[animal]+ANIMALS[animal]}))
-elif menu=="Medicine & Drug Intelligence":
-    if st.button("Check Drug"): show_table(pd.DataFrame({"Item":["Drug","Use","Dose"],"Result":["Paracetamol"]+DRUGS["Paracetamol"]}))
-elif menu=="Gene & DNA Intelligence":
-    if st.button("Check Gene"): show_table(pd.DataFrame({"Item":["Gene","Name","Location","Disease"],"Result":["INS"]+GENES["INS"]}))
-elif menu=="Protein Intelligence":
-    name=st.text_input("Protein","Insulin")
-    if st.button("Search Protein"): show_protein(name)
-elif menu=="BP Weekly Tracker":
-    defaults=[(128,84),(125,82),(122,80),(124,81),(120,79),(118,78),(119,78)]; readings=[]
-    for i,day in enumerate(DAYS):
-        a,b=st.columns(2); readings.append((a.number_input(f"{day} Systolic",70,250,defaults[i][0]),b.number_input(f"{day} Diastolic",40,150,defaults[i][1])))
-    if st.button("Check BP Weekly"):
-        avg_s=round(sum(x[0] for x in readings)/7); avg_d=round(sum(x[1] for x in readings)/7)
-        df=pd.DataFrame({"Day":DAYS,"Systolic":[s for s,d in readings]}); st.success(f"{avg_s}/{avg_d} {bp_level(avg_s,avg_d)}"); show_table(df); st.line_chart(df.set_index("Day")["Systolic"])
-elif menu=="Weekly BIO Tracker":
-    scores=[st.slider(day,0,100,[81,75,68,80,72,85,78][i]) for i,day in enumerate(DAYS)]
-    if st.button("Calculate Weekly Report"):
-        df=pd.DataFrame({"Day":DAYS,"Score":scores}); st.success(f"{round(sum(scores)/7)}/100"); show_table(df); st.bar_chart(df.set_index("Day")["Score"],sort=False)
-elif menu=="Genotype Checker":
-    f=st.selectbox("Father",["AA","AS","SS"],index=1); m=st.selectbox("Mother",["AA","AS","SS"],index=1)
-    if st.button("Check Genotype"):
-        combos=["".join(sorted(a+b)) for a in f for b in m]
-        show_table(pd.DataFrame({"Genotype":["AA","AS","SS"],"Chance %":[combos.count(g)*25 for g in ["AA","AS","SS"]]}))
-elif menu=="Share BIO":
-    msg="BIO v7.6 Business Environment Animal Medicine\nhttps://miracle-bio-app.streamlit.app/"; st.code(msg); st.write("https://wa.me/?text="+urllib.parse.quote(msg))
-elif menu=="Ask BIO":
-    q=st.text_input("Question","Kaduna")
-    if st.button("Ask"): oracle(q)
-elif menu=="Quiz":
-    name=st.text_input("Name","My King")
-    with st.form("quiz"):
-        picks=[st.radio(f"{i+1}. {q}",o,key=i) for i,(q,o,a) in enumerate(QUIZ)]; done=st.form_submit_button("Submit Quiz")
-    if done:
-        score=sum(p==a for p,(q,o,a) in zip(picks,QUIZ)); st.success(f"{name} {score}/5")
-        if score==5: st.balloons()
-elif menu=="BMI Calculator":
-    w=st.number_input("Weight",30.0,200.0,70.0); h=st.number_input("Height",1.0,2.5,1.75)
-    if st.button("Calculate BMI"): st.success(f"BMI {w/(h*h):.1f}")
-elif menu=="BP Checker":
-    s=st.number_input("Systolic",70,250,110); d=st.number_input("Diastolic",40,150,70)
-    if st.button("Check BP"): st.success(f"{s}/{d} {bp_level(s,d)}")
-elif menu=="Compound":
-    name=st.text_input("Compound","Quercetin")
-    if st.button("Search"): show_compound(name)
-elif menu=="Papers":
-    q=st.text_input("Topic","poultry business Nigeria profit")
-    if st.button("Search"): show_papers(q)
-elif menu=="Feedback":
-    name=st.text_input("Name","My King")
-    if st.button("Submit Feedback"): st.success("Thank you "+name); st.balloons()
-else: st.success("BIO v7.6 Business All Life Sectors")
+        st.write("BIO integrates biomedical, biotechnology, bioinformatics, protein, drug discovery, agriculture, environment, biochemometrics, AI and African research priorities.")
+        st.write("Evidence levels: established, published, computational prediction, hypothesis, unverified.")
+        st.write("Streamlit storage is temporary. Export reports regularly.")
+except Exception as e:
+    st.error(str(e))
