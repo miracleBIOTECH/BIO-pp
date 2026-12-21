@@ -7,7 +7,9 @@ import streamlit.components.v1 as components
 st.set_page_config(page_title="BIO - Bio Intelligent Oracle", layout="wide")
 st.markdown("<style>.block-container{padding:1rem .7rem}button{width:100%}@media(max-width:700px){h1{font-size:1.7rem}}</style>", unsafe_allow_html=True)
 st.title("BIO - Bio Intelligent Oracle")
-st.caption("Unveiling the Mystery of Life. Built in Nigeria, for the World. v11.0 Instant")
+st.caption("Unveiling the Mystery of Life. Built in Nigeria, for the World. v12.0 Instant")
+
+HEADERS = {"User-Agent": "Mozilla/5.0 BIO/12.0"}
 
 @st.cache_resource
 def db():
@@ -30,7 +32,7 @@ def records():
     return pd.read_sql("SELECT * FROM records ORDER BY id DESC", DB)
 
 def get_json(url, params=None):
-    r = requests.get(url, params=params, timeout=25, headers={"User-Agent":"BIO/11.0"})
+    r = requests.get(url, params=params, timeout=25, headers=HEADERS)
     r.raise_for_status(); return r.json()
 
 def num(data, key):
@@ -61,6 +63,7 @@ def papers(query):
     raise RuntimeError(f"Europe PMC busy. Wait 1 minute. {err}")
 
 def show_papers(items, module="Research"):
+    if not items: st.warning("No papers found."); return
     for p in items:
         save(module, p["Title"], p["ID"], p["DOI"], "published_evidence")
         st.subheader(p["Title"]); st.write(p["Authors"], p["Year"], "DOI:", p["DOI"])
@@ -68,7 +71,7 @@ def show_papers(items, module="Research"):
 
 @st.cache_data(ttl=86400, show_spinner=False)
 def compound(name):
-    props = "MolecularFormula,MolecularWeight,XLogP,TPSA,HBondDonorCount,HBondAcceptorCount,RotatableBondCount,CanonicalSMILES,IUPACName"
+    props = "MolecularFormula,MolecularWeight,XLogP,TPSA,HBondDonorCount,HBondAcceptorCount,RotatableBondCount,IUPACName"
     d = get_json(f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{quote(name.strip().lower())}/property/{props}/JSON")
     rows = d.get("PropertyTable",{}).get("Properties",[])
     if not rows: raise ValueError("Compound not found in PubChem")
@@ -80,29 +83,37 @@ def protein(query):
                  {"query":f"{query.strip()} AND organism_id:9606","format":"json","size":1,
                   "fields":"accession,protein_name,gene_names,organism_name,length,cc_function,sequence"})
     if not d.get("results"): raise ValueError("Protein not found in UniProt")
-    x = d["results"][0]; seq = x["sequence"]["value"]; fn = ""
+    x = d["results"][0]; seq = x.get("sequence",{}).get("value","")
+    desc = x.get("proteinDescription",{})
+    name = (desc.get("recommendedName",{}).get("fullName",{}).get("value")
+            or (desc.get("submissionNames",[{}])[0].get("fullName",{}).get("value"))
+            or x.get("primaryAccession","Protein"))
+    fn = ""
     for c in x.get("comments",[]):
         if c.get("commentType")=="FUNCTION" and c.get("texts"):
             fn = c["texts"][0].get("value",""); break
     genes = x.get("genes",[])
-    return {"Accession":x["primaryAccession"],
-            "Name":x["proteinDescription"]["recommendedName"]["fullName"]["value"],
+    return {"Accession":x["primaryAccession"],"Name":name,
             "Gene":genes[0].get("geneName",{}).get("value","") if genes else "",
             "Organism":x.get("organism",{}).get("scientificName",""),
             "Length":len(seq),"Function":fn,"Sequence":seq}
 
 @st.cache_data(ttl=86400, show_spinner=False)
 def alphafold(accession):
-    d = get_json(f"https://alphafold.ebi.ac.uk/api/prediction/{accession}")
-    if not d: raise ValueError("No AlphaFold structure for this protein")
-    pdb = requests.get(d[0]["pdbUrl"], timeout=25).text
-    return d[0], pdb
+    for version in ["v6","v4","v3"]:
+        url = f"https://alphafold.ebi.ac.uk/files/AF-{accession}-F1-model_{version}.pdb"
+        r = requests.get(url, timeout=25, headers=HEADERS)
+        if r.ok and "ATOM" in r.text:
+            return {"uniprotAccession":accession,
+                    "uniprotDescription":"AlphaFold predicted structure",
+                    "pdbUrl":url}, r.text
+    raise ValueError(f"No AlphaFold structure found for {accession}")
 
 @st.cache_data(ttl=86400, show_spinner=False)
 def gene_search(symbol):
     d = get_json("https://mygene.info/v3/query",
                  {"q":f"symbol:{symbol.strip()} AND taxid:9606",
-                  "fields":"symbol,name,summary,entrezgene,ensembl.gene,type_of_gene","size":1})
+                  "fields":"symbol,name,summary,entrezgene,type_of_gene","size":1})
     if not d.get("hits"): raise ValueError("Gene not found")
     return d["hits"][0]
 
@@ -131,6 +142,7 @@ def analyze_dna(s):
     seq = "".join(s.upper().split()); bad = set(seq)-set("ACGTN")
     if not seq or bad: raise ValueError(f"Invalid DNA characters: {sorted(bad)}")
     mrna = seq.replace("T","U"); valid = [b for b in seq if b!="N"]
+    if not valid: raise ValueError("DNA contains only N")
     return {"Length":len(seq),"GC%":round((valid.count("G")+valid.count("C"))/len(valid)*100,2),
             "Composition":dict(Counter(seq)),
             "Reverse Complement":seq.translate(str.maketrans("ACGTN","TGCAN"))[::-1],
@@ -147,7 +159,7 @@ try:
     if menu=="Dashboard":
         r=records(); a,b,c,d=st.columns(4)
         a.metric("Records",len(r)); b.metric("Modules Live",17)
-        c.metric("Models","Instant Cache"); d.metric("Version","11.0")
+        c.metric("Models","Instant Cache"); d.metric("Version","12.0")
         st.dataframe(pd.DataFrame({
             "Instant Model":["Europe PMC","PubChem ADMET","UniProt","AlphaFold 3D","MyGene","GBIF Plant","PCA","DNA Translation","PCR","BP Checker","Poultry Profit"],
             "Status":["Live"]*11}),use_container_width=True)
@@ -262,6 +274,7 @@ try:
         df=pd.read_csv(up) if up else pd.DataFrame({"Sample":[1,2,3,4,5],"Metabolite_A":[2.1,2.4,5.1,5.4,8.2],"Metabolite_B":[1.0,1.3,3.2,3.5,6.1],"Protein_C":[4.0,4.2,2.1,2.0,1.2]})
         st.dataframe(df,use_container_width=True); numeric=df.select_dtypes(include=[np.number])
         if st.button("Run PCA"):
+            if numeric.shape[1]<2: raise ValueError("CSV needs at least 2 numeric columns")
             x=numeric.values.astype(float); x=(x-x.mean(0))/(x.std(0)+1e-9)
             u,s,vt=np.linalg.svd(x,full_matrices=False)
             out=pd.DataFrame(u[:,:2]*s[:2],columns=["PC1","PC2"])
