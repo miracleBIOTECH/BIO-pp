@@ -7,9 +7,9 @@ import streamlit.components.v1 as components
 st.set_page_config(page_title="BIO - Bio Intelligent Oracle", layout="wide")
 st.markdown("<style>.block-container{padding:1rem .7rem}button{width:100%}@media(max-width:700px){h1{font-size:1.7rem}}</style>", unsafe_allow_html=True)
 st.title("BIO - Bio Intelligent Oracle")
-st.caption("Unveiling the Mystery of Life. Built in Nigeria, for the World. v13.0 Instant")
+st.caption("Unveiling the Mystery of Life. Built in Nigeria, for the World. v14.0 Instant")
 
-HEADERS = {"User-Agent": "Mozilla/5.0 BIO/13.0"}
+HEADERS = {"User-Agent": "Mozilla/5.0 BIO/14.0"}
 
 @st.cache_resource
 def db():
@@ -22,7 +22,9 @@ def db():
 DB = db()
 
 def clean(text):
-    text = re.sub(r"\\[a-zA-Z]+\{([^}]*)\}", r"\1", str(text or ""))
+    text = str(text or "").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+    text = re.sub(r"\\[a-zA-Z]+\{?", "", text)
+    text = text.replace("}", "")
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", text)).strip()
 
 def save(module, name, external_id, details, evidence):
@@ -160,7 +162,7 @@ try:
     if menu=="Dashboard":
         r=records(); a,b,c,d=st.columns(4)
         a.metric("Records",len(r)); b.metric("Modules Live",17)
-        c.metric("Models","Instant Cache"); d.metric("Version","13.0")
+        c.metric("Models","Instant Cache"); d.metric("Version","14.0")
         st.dataframe(pd.DataFrame({
             "Instant Model":["Europe PMC","PubChem ADMET","UniProt","AlphaFold 3D","MyGene","GBIF Plant","PCA","DNA Translation","PCR","BP Checker","Poultry Profit"],
             "Status":["Live"]*11}),use_container_width=True)
@@ -276,7 +278,8 @@ try:
     elif menu=="Biochemometrics & Multi-Omics":
         up=st.file_uploader("Upload CSV",type="csv")
         df=pd.read_csv(up) if up else pd.DataFrame({"Sample":[1,2,3,4,5],"Metabolite_A":[2.1,2.4,5.1,5.4,8.2],"Metabolite_B":[1.0,1.3,3.2,3.5,6.1],"Protein_C":[4.0,4.2,2.1,2.0,1.2]})
-        st.dataframe(df,use_container_width=True); numeric=df.select_dtypes(include=[np.number])
+        st.dataframe(df,use_container_width=True)
+        numeric=df.drop(columns=[c for c in df.columns if str(c).lower() in ["sample","id","index"]],errors="ignore").select_dtypes(include=[np.number])
         if st.button("Run PCA"):
             if numeric.shape[1]<2: raise ValueError("CSV needs at least 2 numeric columns")
             x=numeric.values.astype(float); x=(x-x.mean(0))/(x.std(0)+1e-9)
@@ -335,7 +338,7 @@ try:
             "bio_report.md","text/markdown")
 
     elif menu=="Launch BIO":
-        link=st.text_input("Paste your BIO app link","https://your-bio-app.streamlit.app")
+        link=st.text_input("BIO app link","https://miracle-bio-app.streamlit.app")
         post=f"""BIO IS LIVE
 
 BIO - Bio Intelligent Oracle
