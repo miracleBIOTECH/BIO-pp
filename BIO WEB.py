@@ -7,9 +7,9 @@ import streamlit.components.v1 as components
 st.set_page_config(page_title="BIO - Bio Intelligent Oracle", layout="wide")
 st.markdown("<style>.block-container{padding:1rem .7rem}button{width:100%}@media(max-width:700px){h1{font-size:1.7rem}}</style>", unsafe_allow_html=True)
 st.title("BIO - Bio Intelligent Oracle")
-st.caption("Unveiling the Mystery of Life. Built in Nigeria, for the World. v12.0 Instant")
+st.caption("Unveiling the Mystery of Life. Built in Nigeria, for the World. v13.0 Instant")
 
-HEADERS = {"User-Agent": "Mozilla/5.0 BIO/12.0"}
+HEADERS = {"User-Agent": "Mozilla/5.0 BIO/13.0"}
 
 @st.cache_resource
 def db():
@@ -22,7 +22,8 @@ def db():
 DB = db()
 
 def clean(text):
-    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", str(text or ""))).strip()
+    text = re.sub(r"\\[a-zA-Z]+\{([^}]*)\}", r"\1", str(text or ""))
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", text)).strip()
 
 def save(module, name, external_id, details, evidence):
     DB.execute("INSERT OR IGNORE INTO records(module,name,external_id,details,evidence) VALUES(?,?,?,?,?)",
@@ -131,8 +132,8 @@ def show_structure(pdb_text):
     <script>
     let v=$3Dmol.createViewer("v",{{backgroundColor:"white"}});
     v.addModel(`{safe}`,"pdb");
-    v.setStyle({{}},{{cartoon:{{color:"spectrum"}}}});
-    v.zoomTo(); v.spin("y",1); v.render();
+    v.setStyle({{}},{{cartoon:{{color:"spectrum",thickness:1.2}}}});
+    v.zoomTo(); v.zoom(1.4); v.spin("y",1); v.render();
     </script>""", height=540)
 
 CODONS = {"UUU":"F","UUC":"F","UUA":"L","UUG":"L","CUU":"L","CUC":"L","CUA":"L","CUG":"L","AUU":"I","AUC":"I","AUA":"I","AUG":"M","GUU":"V","GUC":"V","GUA":"V","GUG":"V","UCU":"S","UCC":"S","UCA":"S","UCG":"S","CCU":"P","CCC":"P","CCA":"P","CCG":"P","ACU":"T","ACC":"T","ACA":"T","ACG":"T","GCU":"A","GCC":"A","GCA":"A","GCG":"A","UAU":"Y","UAC":"Y","UAA":"*","UAG":"*","CAU":"H","CAC":"H","CAA":"Q","CAG":"Q","AAU":"N","AAC":"N","AAA":"K","AAG":"K","GAU":"D","GAC":"D","GAA":"E","GAG":"E","UGU":"C","UGC":"C","UGA":"*","UGG":"W","CGU":"R","CGC":"R","CGA":"R","CGG":"R","AGU":"S","AGC":"S","AGA":"R","AGG":"R","GGU":"G","GGC":"G","GGA":"G","GGG":"G"}
@@ -159,7 +160,7 @@ try:
     if menu=="Dashboard":
         r=records(); a,b,c,d=st.columns(4)
         a.metric("Records",len(r)); b.metric("Modules Live",17)
-        c.metric("Models","Instant Cache"); d.metric("Version","12.0")
+        c.metric("Models","Instant Cache"); d.metric("Version","13.0")
         st.dataframe(pd.DataFrame({
             "Instant Model":["Europe PMC","PubChem ADMET","UniProt","AlphaFold 3D","MyGene","GBIF Plant","PCA","DNA Translation","PCR","BP Checker","Poultry Profit"],
             "Status":["Live"]*11}),use_container_width=True)
@@ -229,11 +230,14 @@ try:
         if st.button("Search Plant"):
             with st.spinner("BIO searching..."): st.session_state.plants=(q,plant_search(q))
         if "plants" in st.session_state:
-            q,plants=st.session_state.plants
+            q,plants=st.session_state.plants; seen=set()
             for x in plants:
-                st.subheader(clean(x.get("scientificName")))
-                st.write("Family:",x.get("family"),"| Genus:",x.get("genus"),"| Rank:",x.get("rank"))
-                save("Plant",x.get("scientificName",""),x.get("key",""),x.get("family",""),"published_evidence")
+                name=clean(x.get("scientificName"))
+                if not name or name in seen: continue
+                seen.add(name); genus=x.get("genus") or name.split()[0]
+                st.subheader(name)
+                st.write("Family:",x.get("family"),"| Genus:",genus,"| Rank:",x.get("rank"))
+                save("Plant",name,x.get("key",""),x.get("family",""),"published_evidence")
             st.subheader("Medicinal Evidence Papers"); show_papers(papers(q)[:5],"Plant Research")
 
     elif menu=="Disease Intelligence":
