@@ -1,14 +1,15 @@
 import streamlit as st, urllib.parse, urllib.request, json, re, html, datetime
 import pandas as pd
 from collections import Counter
-st.set_page_config(page_title="BIO v7.5", layout="wide")
+st.set_page_config(page_title="BIO v7.6", layout="wide")
 st.title("BIO - Bio Intelligent Oracle")
 st.write("Unveiling the Mystery of Life. Built in Nigeria, for the World")
 def show_table(df):
     df=df.copy(); df.index=range(1,len(df)+1); df.index.name="No"; st.dataframe(df)
-TIPS=["No dump waste for gutter, flood go come.","Plant tree, cool environment.","Goat need clean water.","Check BP weekly.","Rain harvest save water."]
+def money(n): return f"N{n:,.0f}"
+TIPS=["Calculate profit before you start business.","Plant tree cool environment.","Goat need clean water.","Check BP weekly.","No take drug anyhow."]
 def get_json(url):
-    req=urllib.request.Request(url,headers={"User-Agent":"BIO/7.5"})
+    req=urllib.request.Request(url,headers={"User-Agent":"BIO/7.6"})
     with urllib.request.urlopen(req,timeout=25) as r: return json.loads(r.read().decode())
 def clean(t): return re.sub(r"<[^>]+>","",html.unescape(t or "")).strip()
 def show_compound(name):
@@ -26,72 +27,75 @@ def show_protein(name):
     acc=r["primaryAccession"]; seq=r["sequence"]["value"]; pname=r["proteinDescription"]["recommendedName"]["fullName"]["value"]
     st.success(f"{pname} | {acc} | {len(seq)} aa"); st.code(seq[:200])
     counts=Counter(seq); df=pd.DataFrame({"Amino Acid":list(counts.keys()),"Count":list(counts.values())})
-    st.bar_chart(df.set_index("Amino Acid")["Count"],sort=False); st.download_button("Download FASTA",f">{acc}\n{seq}\n",acc+".fasta")
+    st.bar_chart(df.set_index("Amino Acid")["Count"],sort=False)
 def bp_level(s,d): return "RED" if s>=140 or d>=90 else "YELLOW" if s>=130 or d>=85 else "GREEN"
-ZONES={"North West":["Sahel Savannah","June to September","500-900mm","Millet, sorghum, groundnut","Drought, desertification"],"North East":["Sahel","June to September","400-800mm","Millet, cowpea","Drought, heat"],"North Central":["Guinea Savannah","April to October","1100-1500mm","Maize, yam, cassava, soy","Flood for river area"],"South West":["Rainforest","March to November","1500-2000mm","Cocoa, cassava, maize","Flood Lagos Ibadan"],"South East":["Rainforest","March to November","1800-2500mm","Oil palm, cassava, yam","Erosion"],"South South":["Mangrove Rainforest","February to December","2500-4000mm","Oil palm, rubber, fish","Flood, oil pollution"]}
-CITIES={"Kaduna":"North West","Abuja":"North Central","Lagos":"South West","Kano":"North West","Enugu":"South East","Port Harcourt":"South South","Maiduguri":"North East","Jos":"North Central"}
-ANIMALS={"Goat":["Capra aegagrus hircus","Grass leaves","PPR worms","Deworm vaccinate"],"Chicken":["Gallus gallus","Mash","Newcastle","Vaccinate"],"Catfish":["Clarias gariepinus","Floating feed","Poor water","Change water"]}
-PLANTS={"Moringa":["Moringa oleifera","Protein vitamin","Sun"],"Neem":["Azadirachta indica","Pesticide shade","Sun dry"],"Maize":["Zea mays","Food","Rain season"]}
-DRUGS={"Paracetamol":["Pain fever","Max 4000mg/day"],"Metformin":["Diabetes","Doctor dose"]}
-GENES={"INS":["Insulin","Chromosome 11","Diabetes"],"HBB":["Hemoglobin Beta","Chromosome 11","Sickle cell"]}
-FOODS={"Beans":9,"Egg":13,"Fish":22}
-QUIZ=[("Kaduna zone?",["North West","South South","South East","North East"],"North West"),("Flood cause?",["Block gutter","Plant tree","Clean drain","Rain harvest"],"Block gutter"),("Goat name?",["Capra aegagrus hircus","Bos taurus","Clarias","Gallus"],"Capra aegagrus hircus"),("INS?",["Insulin","Bone","Fat","Hair"],"Insulin"),("Tree benefit?",["Cool air oxygen","Flood","Heat","Pollution"],"Cool air oxygen")]
+ZONES={"North West":["Sahel Savannah","June to September","Millet sorghum"],"North Central":["Guinea Savannah","April to October","Maize yam"],"South West":["Rainforest","March to November","Cocoa cassava"]}
+CITIES={"Kaduna":"North West","Abuja":"North Central","Lagos":"South West"}
+ANIMALS={"Goat":["Capra aegagrus hircus","Grass","PPR"],"Chicken":["Gallus gallus","Mash","Newcastle"],"Catfish":["Clarias gariepinus","Feed","Poor water"]}
+DRUGS={"Paracetamol":["Pain fever","Max 4000mg/day"]}
+GENES={"INS":["Insulin","Chromosome 11","Diabetes"]}
+QUIZ=[("Profit formula?",["Revenue-Cost","Cost-Revenue","Revenue+Cost","Cost only"],"Revenue-Cost"),("Kaduna zone?",["North West","South East","South South","North East"],"North West"),("Goat?",["Capra","Bos","Clarias","Gallus"],"Capra"),("INS?",["Insulin","Bone","Fat","Hair"],"Insulin"),("Break even?",["Profit zero","Loss big","Revenue zero","Cost zero"],"Profit zero")]
 DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"]
 def oracle(q):
-    low=q.lower(); city=next((k for k in CITIES if k.lower() in low),None); zone=next((k for k in ZONES if k.lower() in low),None)
-    animal=next((k for k in ANIMALS if k.lower() in low),None); plant=next((k for k in PLANTS if k.lower() in low),None)
-    if city:
-        z=CITIES[city]; show_table(pd.DataFrame({"Item":["City","Zone","Vegetation","Rain Season","Rainfall","Best Crop","Risk"],"Result":[city,z]+ZONES[z]}))
-    elif zone: show_table(pd.DataFrame({"Item":["Zone","Vegetation","Rain Season","Rainfall","Best Crop","Risk"],"Result":[zone]+ZONES[zone]}))
-    elif animal: show_table(pd.DataFrame({"Item":["Animal","Scientific","Feed","Disease","Care"],"Result":[animal]+ANIMALS[animal]}))
-    elif plant: show_table(pd.DataFrame({"Item":["Plant","Scientific","Use","Growing"],"Result":[plant]+PLANTS[plant]}))
-    elif "flood" in low: st.warning("Flood: clear gutter, no build waterway, move valuables up, listen NIMET/NEMA")
+    low=q.lower(); city=next((k for k in CITIES if k.lower() in low),None)
+    if city: show_table(pd.DataFrame({"Item":["City","Zone","Vegetation","Rain","Crop"],"Result":[city,CITIES[city]]+ZONES[CITIES[city]]}))
+    elif "poultry" in low or "chicken business" in low: st.success("Use BIO Business Poultry Profit Calculator")
     elif "insulin" in low: show_protein("Insulin")
     else: show_papers(q)
     st.balloons()
-menu=st.sidebar.selectbox("Menu",["BIO Big Dashboard","Environment & Climate Intelligence","Animal & Plant Intelligence","Medicine & Drug Intelligence","Gene & DNA Intelligence","Food Intelligence","Protein Intelligence","BP Weekly Tracker","Weekly BIO Tracker","Genotype Checker","Share BIO","Ask BIO","Quiz","BMI Calculator","BP Checker","Compound","Papers","Feedback","About BIO"])
+menu=st.sidebar.selectbox("Menu",["BIO Big Dashboard","BIO Business Intelligence","Environment & Climate Intelligence","Animal & Plant Intelligence","Medicine & Drug Intelligence","Gene & DNA Intelligence","Protein Intelligence","BP Weekly Tracker","Weekly BIO Tracker","Genotype Checker","Share BIO","Ask BIO","Quiz","BMI Calculator","BP Checker","Compound","Papers","Feedback","About BIO"])
 if menu=="BIO Big Dashboard":
-    st.success("BIO v7.5 Environment & Climate don land!")
+    st.success("BIO v7.6 Business Intelligence don land!")
     st.info("Daily BIO Tip: "+TIPS[datetime.date.today().timetuple().tm_yday%len(TIPS)])
-    a,b,c,d=st.columns(4); a.metric("Environment","Live"); b.metric("Animal","Live"); c.metric("Plant","Live"); d.metric("Version","7.5")
+    a,b,c,d=st.columns(4); a.metric("Business","Profit"); b.metric("Environment","Live"); c.metric("Animal","Live"); d.metric("Version","7.6")
     a,b,c,d=st.columns(4); a.metric("Medicine","Drug"); b.metric("Gene DNA","Live"); c.metric("Protein","UniProt"); d.metric("Food","Nutrition")
-    show_table(pd.DataFrame({"Sector":["Environment","Animal","Plant","Medicine","Gene DNA","Protein"],"Status":["Live"]*6}))
+    show_table(pd.DataFrame({"Sector":["Business","Environment","Animal","Medicine","Gene DNA","Protein"],"Status":["Live"]*6}))
     q=st.text_input("Search BIO Anything","Kaduna")
     if st.button("Search BIO"):
         try: oracle(q)
         except Exception as e: st.error(str(e))
-elif menu=="Environment & Climate Intelligence":
-    tool=st.selectbox("Tool",["City Climate Checker","Zone Checker","Flood Risk Checker","Carbon Footprint"])
-    if tool=="City Climate Checker":
-        city=st.selectbox("City",list(CITIES.keys()))
-        if st.button("Check Climate"):
-            z=CITIES[city]; st.success(city+" - "+z)
-            show_table(pd.DataFrame({"Item":["City","Zone","Vegetation","Rain Season","Rainfall","Best Crop","Risk"],"Result":[city,z]+ZONES[z]}))
-            msg=f"BIO Climate {city} {z} Rain {ZONES[z][1]} Crop {ZONES[z][3]}\nhttps://miracle-bio-app.streamlit.app/"
+elif menu=="BIO Business Intelligence":
+    tool=st.selectbox("Business Tool",["Poultry Profit Calculator","Catfish Profit Calculator","Maize Profit Calculator","General Profit Calculator"])
+    if tool=="Poultry Profit Calculator":
+        birds=st.number_input("Number of Birds",10,10000,100); chick=st.number_input("Chick Price N",0,10000,800)
+        feed=st.number_input("Feed Cost Total N",0,10000000,250000); other=st.number_input("Drug/Other Cost N",0,10000000,30000)
+        sell=st.number_input("Selling Price per Bird N",0,50000,6000); mortality=st.slider("Mortality %",0,50,5)
+        if st.button("Calculate Poultry Profit"):
+            cost=birds*chick+feed+other; alive=birds*(100-mortality)/100; revenue=alive*sell; profit=revenue-cost
+            st.success(f"Profit {money(profit)} | Revenue {money(revenue)} | Cost {money(cost)}")
+            show_table(pd.DataFrame({"Item":["Birds","Alive Birds","Total Cost","Revenue","Profit","Profit per Bird"],"Result":[birds,round(alive),money(cost),money(revenue),money(profit),money(profit/birds)]}))
+            msg=f"BIO Poultry {birds} birds Profit {money(profit)}\nhttps://miracle-bio-app.streamlit.app/"
             st.code(msg); st.write("Share: https://wa.me/?text="+urllib.parse.quote(msg)); st.balloons()
-    elif tool=="Zone Checker":
-        zone=st.selectbox("Zone",list(ZONES.keys()))
-        if st.button("Check Zone"): show_table(pd.DataFrame({"Item":["Zone","Vegetation","Rain Season","Rainfall","Best Crop","Risk"],"Result":[zone]+ZONES[zone]}))
-    elif tool=="Flood Risk Checker":
-        near=st.selectbox("Near river/gutter?",["No","Yes"]); blocked=st.selectbox("Gutter blocked?",["No","Yes"]); heavy=st.selectbox("Heavy rain?",["No","Yes"])
-        if st.button("Check Flood Risk"):
-            score=sum(x=="Yes" for x in [near,blocked,heavy]); risk=["GREEN Low","YELLOW Medium","RED High","RED Very High"][score]
-            st.warning("Flood Risk: "+risk+" Clear gutter, prepare.")
+    elif tool=="Catfish Profit Calculator":
+        fish=st.number_input("Number of Fish",10,20000,500); finger=st.number_input("Fingerling Price N",0,5000,100)
+        feed=st.number_input("Feed Cost Total N",0,20000000,400000); sell_kg=st.number_input("Selling Price per Kg N",0,20000,3500)
+        weight=st.number_input("Average Weight Kg",0.1,5.0,1.0); mortality=st.slider("Mortality %",0,50,10)
+        if st.button("Calculate Catfish Profit"):
+            cost=fish*finger+feed; revenue=fish*(100-mortality)/100*weight*sell_kg; profit=revenue-cost
+            st.success(f"Profit {money(profit)} Revenue {money(revenue)} Cost {money(cost)}")
+            show_table(pd.DataFrame({"Item":["Fish","Total Cost","Revenue","Profit"],"Result":[fish,money(cost),money(revenue),money(profit)]})); st.balloons()
+    elif tool=="Maize Profit Calculator":
+        hectares=st.number_input("Hectares",0.1,100.0,1.0); cost_ha=st.number_input("Cost per Hectare N",0,5000000,450000)
+        bags=st.number_input("Bags per Hectare",1,100,30); price=st.number_input("Price per Bag N",0,500000,60000)
+        if st.button("Calculate Maize Profit"):
+            cost=hectares*cost_ha; revenue=hectares*bags*price; profit=revenue-cost
+            st.success(f"Profit {money(profit)} Revenue {money(revenue)} Cost {money(cost)}")
+            show_table(pd.DataFrame({"Item":["Hectares","Total Cost","Revenue","Profit"],"Result":[hectares,money(cost),money(revenue),money(profit)]})); st.balloons()
     else:
-        km=st.number_input("Car km/week",0,2000,100); gen=st.number_input("Generator hours/week",0,168,10)
-        if st.button("Calculate Carbon"): st.success(f"About {km*0.2+gen*2:.0f}kg CO2/week. Plant tree, reduce gen.")
+        revenue=st.number_input("Revenue N",0,100000000,1000000); cost=st.number_input("Total Cost N",0,100000000,700000)
+        if st.button("Calculate Profit"):
+            profit=revenue-cost; margin=profit/revenue*100 if revenue else 0
+            st.success(f"Profit {money(profit)} Margin {margin:.1f}%")
+elif menu=="Environment & Climate Intelligence":
+    city=st.selectbox("City",list(CITIES.keys()))
+    if st.button("Check Climate"): show_table(pd.DataFrame({"Item":["City","Zone","Vegetation","Rain","Crop"],"Result":[city,CITIES[city]]+ZONES[CITIES[city]]}))
 elif menu=="Animal & Plant Intelligence":
     animal=st.selectbox("Animal",list(ANIMALS.keys()))
-    if st.button("Check Animal"): show_table(pd.DataFrame({"Item":["Animal","Scientific","Feed","Disease","Care"],"Result":[animal]+ANIMALS[animal]}))
+    if st.button("Check Animal"): show_table(pd.DataFrame({"Item":["Animal","Scientific","Feed","Disease"],"Result":[animal]+ANIMALS[animal]}))
 elif menu=="Medicine & Drug Intelligence":
-    drug=st.selectbox("Drug",list(DRUGS.keys()))
-    if st.button("Check Drug"): show_table(pd.DataFrame({"Item":["Drug","Use","Dose"],"Result":[drug]+DRUGS[drug]}))
+    if st.button("Check Drug"): show_table(pd.DataFrame({"Item":["Drug","Use","Dose"],"Result":["Paracetamol"]+DRUGS["Paracetamol"]}))
 elif menu=="Gene & DNA Intelligence":
-    gene=st.selectbox("Gene",list(GENES.keys()))
-    if st.button("Check Gene"): show_table(pd.DataFrame({"Item":["Gene","Full Name","Location","Disease"],"Result":[gene]+GENES[gene]}))
-elif menu=="Food Intelligence":
-    food=st.selectbox("Food",list(FOODS.keys()))
-    if st.button("Check Food"): st.success(f"{food} Protein {FOODS[food]}g")
+    if st.button("Check Gene"): show_table(pd.DataFrame({"Item":["Gene","Name","Location","Disease"],"Result":["INS"]+GENES["INS"]}))
 elif menu=="Protein Intelligence":
     name=st.text_input("Protein","Insulin")
     if st.button("Search Protein"): show_protein(name)
@@ -112,7 +116,7 @@ elif menu=="Genotype Checker":
         combos=["".join(sorted(a+b)) for a in f for b in m]
         show_table(pd.DataFrame({"Genotype":["AA","AS","SS"],"Chance %":[combos.count(g)*25 for g in ["AA","AS","SS"]]}))
 elif menu=="Share BIO":
-    msg="BIO v7.5 Environment Animal Medicine Gene\nhttps://miracle-bio-app.streamlit.app/"; st.code(msg); st.write("https://wa.me/?text="+urllib.parse.quote(msg))
+    msg="BIO v7.6 Business Environment Animal Medicine\nhttps://miracle-bio-app.streamlit.app/"; st.code(msg); st.write("https://wa.me/?text="+urllib.parse.quote(msg))
 elif menu=="Ask BIO":
     q=st.text_input("Question","Kaduna")
     if st.button("Ask"): oracle(q)
@@ -133,9 +137,9 @@ elif menu=="Compound":
     name=st.text_input("Compound","Quercetin")
     if st.button("Search"): show_compound(name)
 elif menu=="Papers":
-    q=st.text_input("Topic","climate change Nigeria agriculture")
+    q=st.text_input("Topic","poultry business Nigeria profit")
     if st.button("Search"): show_papers(q)
 elif menu=="Feedback":
     name=st.text_input("Name","My King")
     if st.button("Submit Feedback"): st.success("Thank you "+name); st.balloons()
-else: st.success("BIO v7.5 Environment All Life Sectors")
+else: st.success("BIO v7.6 Business All Life Sectors")
