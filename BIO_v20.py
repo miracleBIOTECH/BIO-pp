@@ -302,6 +302,13 @@ def ask_ai(prompt):
 
 def bio_ai_vision(prompt):
     p=prompt.strip();low=p.lower();prot=re.findall(r"\b[ACDEFGHIKLMNPQRSTVWY]{15,}\b",p.upper());nums=[float(x) for x in re.findall(r"\d+(?:\.\d+)?",p)]
+    if low.startswith("teach me") or low.startswith("lesson"):
+        topic=strip_words(p,["teach","me","lesson","on","about"]) or "DNA"
+        lessons={
+        "crispr":"## BIO Knowledge Centre 🎓\n### CRISPR\nCRISPR na gene editing technology wey scientists use cut DNA for exact location.\n\n**Main parts:**\n- **Cas9:** enzyme wey cut DNA\n- **Guide RNA:** map wey show Cas9 where to cut\n- **PAM:** small DNA signal, usually NGG, wey Cas9 need before cutting\n- **Repair:** cell repair the cut, fit knock out gene or insert new DNA\n\n**Uses:** disease research, crop improvement, gene therapy research, malaria research.\n\n**Safety:** off-target cut fit happen, so guide design and checking important.\n\nNext lesson fit be **PAM**, **guide RNA design**, or **knockout vs knock-in**. Which one you want? 😊",
+        "dna":"## BIO Knowledge Centre 🎓\n### DNA\nDNA na instruction book of life. E get A, T, G, C. Gene na section of DNA wey fit make protein.",
+        "protein":"## BIO Knowledge Centre 🎓\n### Protein\nProtein na worker molecule for cell. Enzyme, antibody, hormone and structure na protein work."}
+        return lessons.get(topic.lower(),f"## BIO Knowledge Centre 🎓\n**{topic}**\n\n"+papers_text(topic+" biology education"))
     diseases=["cancer","diabetes","malaria","tuberculosis","hiv","ebola","kidney","liver","cardiovascular","neurological","autoimmune"]
     if any(d in low for d in diseases) and any(x in low for x in ["research","disease","target","biomarker","treatment","protein","gene"]):
         q=strip_words(p,["research","disease","for","me","about"]) or p
@@ -334,9 +341,6 @@ def bio_ai_vision(prompt):
         return "## Environmental Intelligence 🌍\n\n"+papers_text(p+" biodiversity environment")
     if "lab result" in low or "blood test" in low:
         return "## Lab Result Education 🩺\nSend test, value, unit and range. Example glucose 7.2 mmol/L range 3.9-5.5. BIO no diagnose/prescribe."
-    if low.startswith("teach me") or low.startswith("lesson"):
-        topic=strip_words(p,["teach","me","lesson","on","about"]) or "DNA"
-        return f"## BIO Knowledge Centre 🎓\n**{topic}**\n\n"+papers_text(topic+" biology education")
     if "abstract" in low:
         topic=strip_words(p,["write","abstract","for","on"]) or "Senna occidentalis alpha glucosidase inhibition"
         return f"## Abstract Draft ✍️\nThis study investigates {topic}. It focuses on biological activity, phytochemical relevance, enzyme inhibition, percentage inhibition, IC50 and therapeutic significance.\n\n**Keywords:** {topic}, IC50, drug discovery"
@@ -411,6 +415,7 @@ def process_chat(prompt):
         if low in ["hi","hello","hey","how far","sannu","bawo ni","ndewo","bonjour","marhaban","good morning","good afternoon"]:
             return f"{L['hello']} {st.session_state.name} 😊👑 {L['welcome']} *{MOTTO}.*\n\n{L['explore']}"
         if "motto" in low:return f"**{MOTTO}** 🧬👑"
+        if low.startswith("teach me") or low.startswith("lesson"):return bio_ai_vision(p)
         if "language" in low:return f"Language: **{st.session_state.language}** 🌍"
         if "save" in low and any(x in low for x in ["this","result","project","answer"]):
             return "Saved ✅" if st.session_state.last_answer and save_record(st.session_state.last_prompt,"BIO AI Chat",st.session_state.last_answer,"BIO AI") else "Nothing to save."
