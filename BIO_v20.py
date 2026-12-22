@@ -48,7 +48,6 @@ div[data-testid="stFileUploader"] *{color:#fff!important}
 .bio-hero{background:linear-gradient(135deg,rgba(0,200,83,.24),rgba(16,46,32,.94));border:1px solid #22c55e;border-radius:28px;padding:28px;text-align:center;margin:18px 0}
 .bio-hero h2{font-size:34px;margin:0;color:#fff!important}.bio-hero p{font-size:17px;color:#dcfce7!important}
 .bio-badge{display:inline-block;background:#00c853;color:#fff!important;padding:6px 14px;border-radius:999px;font-weight:800;font-size:13px}
-.latest{background:linear-gradient(135deg,rgba(0,200,83,.28),rgba(13,42,27,.98));border:2px solid #00e676;border-radius:26px;padding:22px;margin:18px 0}
 code{color:#bbf7d0!important;background:#052e16!important}pre{background:#04140c!important;border:1px solid #14532d;border-radius:16px}
 </style>""",unsafe_allow_html=True)
 
@@ -93,36 +92,42 @@ def card(title,lines):
             if v not in [None,"",[],{}]:st.write(f"**{k}:** {v}")
 def speak(text):
     t=re.sub(r"[#*`_>]","",text)[:900]
-    components.html(f"""<button onclick="speechSynthesis.speak(new SpeechSynthesisUtterance({json.dumps(t)}))" style="background:#00c853;color:white;border:0;border-radius:999px;padding:10px 18px;font-weight:700;width:100%">🔊 Listen</button>""",height=50)
-def copy_button(text):
-    with st.expander("📋 Copy Answer - click copy icon",expanded=False):
-        st.code(text,language="markdown")
+    components.html(f"""<button onclick="speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance({json.dumps(t)}))" style="background:#00c853;color:white;border:0;border-radius:999px;padding:10px 18px;font-weight:700;width:100%">🔊 Listen</button>""",height=50)
+def copy_button(text,label="📋 Copy"):
+    components.html(f"""
+    <button id="bioCopy" style="background:#102e20;color:white;border:1px solid #00c853;border-radius:999px;padding:10px 18px;font-weight:800;cursor:pointer;width:100%">{label}</button>
+    <script>
+    document.getElementById("bioCopy").onclick=async function(){{
+      const txt={json.dumps(text)};
+      try{{await window.parent.navigator.clipboard.writeText(txt);}}
+      catch(e){{const ta=window.parent.document.createElement("textarea");ta.value=txt;window.parent.document.body.appendChild(ta);ta.select();window.parent.document.execCommand("copy");ta.remove();}}
+      this.innerText="✅ Copied";setTimeout(()=>this.innerText="{label}",1800);
+    }};
+    </script>""",height=52)
 def scroll_bottom():
     components.html("""
     <script>
-    function bioScroll(){
-      const d=window.parent.document;
-      const main=d.querySelector('section.main');
-      if(main){main.scrollTo({top:main.scrollHeight,behavior:'smooth'});}
-      window.parent.scrollTo({top:999999,behavior:'smooth'});
-    }
+    function bioScroll(){const d=window.parent.document;const main=d.querySelector('section.main');
+    if(main){main.scrollTo({top:main.scrollHeight,behavior:'smooth'});}window.parent.scrollTo({top:999999,behavior:'smooth'});}
     setTimeout(bioScroll,100);setTimeout(bioScroll,600);setTimeout(bioScroll,1400);setTimeout(bioScroll,2500);
-    </script>
-    """,height=0)
+    </script>""",height=0)
 def answer_tools(text,title="BIO Answer"):
     if not text:return
     plain=re.sub(r"<[^>]+>","",text)
     html_doc=f"<html><head><meta charset='utf-8'><title>{title}</title><style>body{{font-family:Arial;line-height:1.6;margin:40px}}h1{{color:#087f3f}}</style></head><body><h1>BIO — Bio Intelligent Oracle</h1><p><i>{MOTTO}</i></p><h2>{title}</h2><pre style='white-space:pre-wrap;font-family:Arial'>{plain}</pre><hr><p>Built by ATTAH MIRACLE</p></body></html>"
-    copy_button(plain)
-    c1,c2,c3,c4=st.columns(4)
-    with c1:st.download_button("📄 Word .doc",html_doc,"bio_answer.doc","application/msword",use_container_width=True)
+    c0,c1,c2,c3=st.columns(4)
+    with c0:copy_button(plain)
+    with c1:st.download_button("📄 Word",html_doc,"bio_answer.doc","application/msword",use_container_width=True)
     with c2:st.download_button("⬇️ Markdown",plain,"bio_answer.md","text/markdown",use_container_width=True)
     with c3:st.download_button("⬇️ TXT",plain,"bio_answer.txt","text/plain",use_container_width=True)
-    with c4:st.download_button("🌐 HTML / PDF-ready",html_doc,"bio_answer.html","text/html",use_container_width=True)
-    c5,c6=st.columns(2)
+    c4,c5,c6,c7=st.columns(4)
+    with c4:st.download_button("🌐 HTML",html_doc,"bio_answer.html","text/html",use_container_width=True)
     with c5:speak(plain)
     with c6:
-        if st.button("💾 Save to Records",use_container_width=True):save_record(title,"BIO AI Chat",plain,"BIO AI")
+        if st.button("💾 Save",use_container_width=True):save_record(title,"BIO AI Chat",plain,"BIO AI")
+    with c7:
+        if st.button("🔁 Regenerate",use_container_width=True) and st.session_state.last_prompt:
+            st.session_state.pending_prompt=st.session_state.last_prompt;st.rerun()
 def read_upload(uploaded):
     if not uploaded:return ""
     name=uploaded.name.lower();data=uploaded.getvalue()
@@ -133,8 +138,7 @@ def read_upload(uploaded):
         try:
             import fitz
             doc=fitz.open(stream=data,filetype="pdf");return "\n".join(page.get_text() for page in doc)[:12000]
-        except Exception:
-            return data.decode(errors="ignore")[:12000]
+        except Exception:return data.decode(errors="ignore")[:12000]
     return data.decode(errors="ignore")[:12000]
 def show_3d(pdb_url,title="Protein"):
     st.write(f"**🧬 3D Structure: {title}**")
@@ -146,7 +150,6 @@ def show_3d(pdb_url,title="Protein"):
         <script>let v=$3Dmol.createViewer("v",{{backgroundColor:"#07130e"}});v.addModel({json.dumps(pdb)},"pdb");
         v.setStyle({{}},{{cartoon:{{color:"spectrum"}}}});v.zoomTo();v.render();v.spin(true);</script>""",height=520)
     except Exception as e:st.error(str(e))
-
 def align(a,b):
     n,m=len(a),len(b);dp=[[0]*(m+1) for _ in range(n+1)]
     for i in range(n+1):dp[i][0]=-i
@@ -197,7 +200,6 @@ def ic50_calc(concs,inhibs):
     if not den:return None
     slope=sum((x-mx)*(y-my) for x,y in pts)/den
     return 10**((50-(my-slope*mx))/slope) if slope else None
-
 def ncbi(db,q):
     ids=get_json("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi",{"db":db,"term":q,"retmode":"json","retmax":5})["esearchresult"]["idlist"]
     return {"message":"No result found"} if not ids else get_json("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi",{"db":db,"id":",".join(ids),"retmode":"json"})
@@ -300,7 +302,6 @@ def show_result(module,d):
             return
     except Exception as e:st.warning(str(e))
     with st.expander("Raw Data"):st.json(d)
-
 def papers_text(q):
     data=search_database("Europe PMC Research",q)
     return "\n\n".join(f"### {re.sub('<[^>]+>','',p.get('title','Paper'))}\n**Year:** {p.get('pubYear','')} | **DOI:** {p.get('doi','')}\n\n{re.sub('<[^>]+>','',(p.get('abstractText') or ''))[:700]}" for p in data.get("resultList",{}).get("result",[])) or "No paper found."
@@ -345,23 +346,21 @@ def ask_ai(prompt):
         mime,data=st.session_state.uploaded_image;parts.append({"inline_data":{"mime_type":mime,"data":data}})
     r=requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{AI_MODEL}:generateContent",params={"key":AI_KEY},json={"contents":[{"parts":parts}]},timeout=60)
     r.raise_for_status();return r.json()["candidates"][0]["content"]["parts"][0]["text"]
-
+def transcribe_audio(audio_file):
+    audio_b64=base64.b64encode(audio_file.getvalue()).decode()
+    r=requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{AI_MODEL}:generateContent",params={"key":AI_KEY},json={"contents":[{"parts":[{"text":"Transcribe this voice exactly. Return only transcription."},{"inline_data":{"mime_type":audio_file.type or "audio/wav","data":audio_b64}}]}]},timeout=60)
+    r.raise_for_status();return r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
 def bio_ai_vision(prompt):
     p=prompt.strip();low=p.lower();prot=re.findall(r"\b[ACDEFGHIKLMNPQRSTVWY]{15,}\b",p.upper());nums=[float(x) for x in re.findall(r"\d+(?:\.\d+)?",p)]
     if low.startswith("teach me") or low.startswith("lesson"):
         topic=strip_words(p,["teach","me","lesson","on","about"]) or "DNA"
-        lessons={
-        "crispr":"## BIO Knowledge Centre 🎓\n### CRISPR\nCRISPR na gene editing technology wey scientists use cut DNA for exact location.\n\n**Main parts:**\n- **Cas9:** enzyme wey cut DNA\n- **Guide RNA:** map wey show Cas9 where to cut\n- **PAM:** small DNA signal, usually NGG, wey Cas9 need before cutting\n- **Repair:** cell repair the cut, fit knock out gene or insert new DNA\n\n**Uses:** disease research, crop improvement, gene therapy research, malaria research.\n\n**Safety:** off-target cut fit happen, so guide design and checking important.\n\nNext lesson fit be **PAM**, **guide RNA design**, or **knockout vs knock-in**. Which one you want? 😊",
-        "dna":"## BIO Knowledge Centre 🎓\n### DNA\nDNA na instruction book of life. E get A, T, G, C. Gene na section of DNA wey fit make protein.",
-        "protein":"## BIO Knowledge Centre 🎓\n### Protein\nProtein na worker molecule for cell. Enzyme, antibody, hormone and structure na protein work."}
+        lessons={"crispr":"## BIO Knowledge Centre 🎓\n### CRISPR\nCRISPR na gene editing technology wey scientists use cut DNA for exact location.\n\n**Main parts:**\n- **Cas9:** enzyme wey cut DNA\n- **Guide RNA:** map wey show Cas9 where to cut\n- **PAM:** small DNA signal, usually NGG, wey Cas9 need before cutting\n- **Repair:** cell repair the cut, fit knock out gene or insert new DNA\n\n**Uses:** disease research, crop improvement, gene therapy research, malaria research.\n\n**Safety:** off-target cut fit happen, so guide design and checking important.\n\nNext lesson fit be **PAM**, **guide RNA design**, or **knockout vs knock-in**. Which one you want? 😊","dna":"## BIO Knowledge Centre 🎓\n### DNA\nDNA na instruction book of life. E get A, T, G, C. Gene na section of DNA wey fit make protein.","protein":"## BIO Knowledge Centre 🎓\n### Protein\nProtein na worker molecule for cell. Enzyme, antibody, hormone and structure na protein work."}
         return lessons.get(topic.lower(),f"## BIO Knowledge Centre 🎓\n**{topic}**\n\n"+papers_text(topic+" biology education"))
     diseases=["cancer","diabetes","malaria","tuberculosis","hiv","ebola","kidney","liver","cardiovascular","neurological","autoimmune"]
     if any(d in low for d in diseases) and any(x in low for x in ["research","disease","target","biomarker","treatment","protein","gene"]):
-        q=strip_words(p,["research","disease","for","me","about"]) or p
-        return f"## Disease Intelligence 🧬\n**Focus:** {q}\n\n"+papers_text(q+" biomarkers therapeutic targets")
+        q=strip_words(p,["research","disease","for","me","about"]) or p;return f"## Disease Intelligence 🧬\n**Focus:** {q}\n\n"+papers_text(q+" biomarkers therapeutic targets")
     if "protein intelligence" in low or "binding pocket" in low or "active site" in low:
-        q=strip_words(p,["protein","intelligence","binding","pocket","active","site","for","of"]) or "alpha glucosidase"
-        return f"## Protein Intelligence\n**Target:** {q}\n\n"+papers_text(q+" protein structure binding pocket")
+        q=strip_words(p,["protein","intelligence","binding","pocket","active","site","for","of"]) or "alpha glucosidase";return f"## Protein Intelligence\n**Target:** {q}\n\n"+papers_text(q+" protein structure binding pocket")
     if "lipinski" in low or "drug likeness" in low or "drug-likeness" in low:
         if len(nums)<4:return "Type: **Lipinski MW 302 logP 1.5 HBD 5 HBA 7**"
         mw,logp,hbd,hba=nums[:4];checks=[("MW <= 500",mw<=500),("LogP <= 5",logp<=5),("HBD <= 5",hbd<=5),("HBA <= 10",hba<=10)];passed=sum(v for k,v in checks)
@@ -369,35 +368,24 @@ def bio_ai_vision(prompt):
     if "admet" in low:
         q=strip_words(p,["admet","for","of","predict"]) or "quercetin";return f"## ADMET: {q}\n\n"+papers_text(q+" ADMET toxicity pharmacokinetics")
     if any(x in low for x in ["natural product","medicinal plant","phytochemical","african plant"]):
-        q=strip_words(p,["natural","product","medicinal","plant","phytochemical","search","for"]) or "Senna occidentalis"
-        return f"## Natural Product Intelligence 🌿\n**{q}**\n\n"+papers_text(q+" phytochemical flavonoid alkaloid medicinal")
-    if any(x in low for x in ["km","vmax","michaelis","enzyme kinetics"]):
-        return "## Enzyme Kinetics\nv = (Vmax x [S])/(Km+[S])\n\n- Lower Km = higher affinity\n- Competitive: Km up, Vmax same\n- Noncompetitive: Vmax down, Km same\n- Uncompetitive: both down"
+        q=strip_words(p,["natural","product","medicinal","plant","phytochemical","search","for"]) or "Senna occidentalis";return f"## Natural Product Intelligence 🌿\n**{q}**\n\n"+papers_text(q+" phytochemical flavonoid alkaloid medicinal")
+    if any(x in low for x in ["km","vmax","michaelis","enzyme kinetics"]):return "## Enzyme Kinetics\nv = (Vmax x [S])/(Km+[S])\n\n- Lower Km = higher affinity\n- Competitive: Km up, Vmax same\n- Noncompetitive: Vmax down, Km same\n- Uncompetitive: both down"
     if "epitope" in low or "vaccine candidate" in low:
         if not prot:return "Paste protein sequence for epitope windows 😊"
-        seq=prot[0];windows=[seq[i:i+9] for i in range(0,min(len(seq)-8,80),5)]
-        return "## Epitope Candidates 🛡️\n"+"\n".join(f"- `{w}`" for w in windows[:12])
+        seq=prot[0];windows=[seq[i:i+9] for i in range(0,min(len(seq)-8,80),5)];return "## Epitope Candidates 🛡️\n"+"\n".join(f"- `{w}`" for w in windows[:12])
     if any(x in low for x in ["statistics","mean","standard deviation","calculate sd"]):
         if len(nums)<2:return "Send: **statistics 2,4,6,8,10**"
-        mean=sum(nums)/len(nums);var=sum((x-mean)**2 for x in nums)/(len(nums)-1)
-        return f"## Statistics 📊\nn {len(nums)}, Mean {mean:.3f}, SD {math.sqrt(var):.3f}, Min {min(nums)}, Max {max(nums)}"
-    if any(x in low for x in ["crop","farmer","soil","livestock","agriculture","plant disease"]):
-        return "## Agricultural Intelligence 🌾\n\n"+papers_text(p+" crop soil disease")
-    if any(x in low for x in ["environment","biodiversity","water quality","pollution","bioremediation","climate"]):
-        return "## Environmental Intelligence 🌍\n\n"+papers_text(p+" biodiversity environment")
-    if "lab result" in low or "blood test" in low:
-        return "## Lab Result Education 🩺\nSend test, value, unit and range. Example glucose 7.2 mmol/L range 3.9-5.5. BIO no diagnose/prescribe."
+        mean=sum(nums)/len(nums);var=sum((x-mean)**2 for x in nums)/(len(nums)-1);return f"## Statistics 📊\nn {len(nums)}, Mean {mean:.3f}, SD {math.sqrt(var):.3f}, Min {min(nums)}, Max {max(nums)}"
+    if any(x in low for x in ["crop","farmer","soil","livestock","agriculture","plant disease"]):return "## Agricultural Intelligence 🌾\n\n"+papers_text(p+" crop soil disease")
+    if any(x in low for x in ["environment","biodiversity","water quality","pollution","bioremediation","climate"]):return "## Environmental Intelligence 🌍\n\n"+papers_text(p+" biodiversity environment")
+    if "lab result" in low or "blood test" in low:return "## Lab Result Education 🩺\nSend test, value, unit and range. Example glucose 7.2 mmol/L range 3.9-5.5. BIO no diagnose/prescribe."
     if "abstract" in low:
-        topic=strip_words(p,["write","abstract","for","on"]) or "Senna occidentalis alpha glucosidase inhibition"
-        return f"## Abstract Draft ✍️\nThis study investigates {topic}. It focuses on biological activity, phytochemical relevance, enzyme inhibition, percentage inhibition, IC50 and therapeutic significance.\n\n**Keywords:** {topic}, IC50, drug discovery"
+        topic=strip_words(p,["write","abstract","for","on"]) or "Senna occidentalis alpha glucosidase inhibition";return f"## Abstract Draft ✍️\nThis study investigates {topic}. It focuses on biological activity, phytochemical relevance, enzyme inhibition, percentage inhibition, IC50 and therapeutic significance.\n\n**Keywords:** {topic}, IC50, drug discovery"
     if "proposal" in low:
-        topic=strip_words(p,["write","proposal","for","on"]) or "Senna occidentalis alpha glucosidase inhibition"
-        return f"## Proposal: {topic.title()}\n1. Introduction\n2. Problem Statement\n3. Aim/Objectives\n4. Literature Review\n5. Methods\n6. Expected Results\n7. Significance\n8. References"
+        topic=strip_words(p,["write","proposal","for","on"]) or "Senna occidentalis alpha glucosidase inhibition";return f"## Proposal: {topic.title()}\n1. Introduction\n2. Problem Statement\n3. Aim/Objectives\n4. Literature Review\n5. Methods\n6. Expected Results\n7. Significance\n8. References"
     if "apa" in low:return "Author, A. A. (Year). Title. *Journal, volume*(issue), pages. https://doi.org/xxxx"
-    if "african" in low and any(x in low for x in ["research","science","plant","disease","genomics"]):
-        return "## African Scientific Intelligence 🌍👑\n\n"+papers_text(p+" Africa Nigeria")
+    if "african" in low and any(x in low for x in ["research","science","plant","disease","genomics"]):return "## African Scientific Intelligence 🌍👑\n\n"+papers_text(p+" Africa Nigeria")
     return None
-
 def bio_ai_all(prompt):
     p=prompt.strip();low=p.lower();seqs=re.findall(r"\b[ATGCU]{8,}\b",p.upper());prot=re.findall(r"\b[ACDEFGHIKLMNPQRSTVWY]{10,}\b",p.upper());nums=[float(x) for x in re.findall(r"\d+(?:\.\d+)?",p)]
     if any(x in low for x in ["dashboard","how many records","stats"]):
@@ -406,42 +394,32 @@ def bio_ai_all(prompt):
         return f"## BIO Dashboard 😊\nRecords {len(rows)}, Modules {TOTAL}, Groups {len(GROUPS)}, Categories {cats}"
     if "my profile" in low:return f"## Profile 👑\n{st.session_state.name}\n{st.session_state.email}\n{st.session_state.edition}\n{st.session_state.language}"
     if any(x in low for x in ["export","download report"]):return f"You get {len(records())} records. Open Reports and Export 😊"
-    if low.startswith("save note") or low.startswith("notebook"):
-        return "Notebook saved ✅" if save_record("Experiment Note","Experiment Notebook",strip_words(p,["save","note","notebook"]),"BIO AI") else "Save failed."
+    if low.startswith("save note") or low.startswith("notebook"):return "Notebook saved ✅" if save_record("Experiment Note","Experiment Notebook",strip_words(p,["save","note","notebook"]),"BIO AI") else "Save failed."
     if "quiz" in low:return "## Quiz 🧬\nATP organelle?\nA Nucleus\nB Ribosome\nC Mitochondrion\nD Golgi"
     if low.strip() in ["a","b","c","d"]:return "Correct ✅" if low.strip()=="c" else "Answer C Mitochondrion 😊"
     if "global search" in low:
         q=strip_words(p,["global","search","for"]) or "insulin";return papers_text(q)
     if "nucleotide" in low:
-        q=strip_words(p,["search","nucleotide","for"]) or "BRCA1 human";d=search_database("NCBI Nucleotide",q);res=d.get("result",{})
-        return "\n".join(f"- {res[u].get('title')} | {res[u].get('accessionversion')}" for u in res.get("uids",[]))
+        q=strip_words(p,["search","nucleotide","for"]) or "BRCA1 human";d=search_database("NCBI Nucleotide",q);res=d.get("result",{});return "\n".join(f"- {res[u].get('title')} | {res[u].get('accessionversion')}" for u in res.get("uids",[]))
     if "chembl" in low:
-        q=strip_words(p,["search","chembl","drug","for"]) or "aspirin";d=search_database("ChEMBL Drug",q)
-        return "\n".join(f"- {x.get('pref_name') or x.get('molecule_chembl_id')}" for x in d.get("molecules",[]))
+        q=strip_words(p,["search","chembl","drug","for"]) or "aspirin";d=search_database("ChEMBL Drug",q);return "\n".join(f"- {x.get('pref_name') or x.get('molecule_chembl_id')}" for x in d.get("molecules",[]))
     if "ensembl" in low:
-        q=strip_words(p,["search","ensembl","gene","for"]) or "BRCA2";d=search_database("Ensembl Gene",q)
-        return f"{d.get('display_name')} {d.get('id')} Chr {d.get('seq_region_name')} {d.get('start')}-{d.get('end')}\n{d.get('description')}"
+        q=strip_words(p,["search","ensembl","gene","for"]) or "BRCA2";d=search_database("Ensembl Gene",q);return f"{d.get('display_name')} {d.get('id')} Chr {d.get('seq_region_name')} {d.get('start')}-{d.get('end')}\n{d.get('description')}"
     if "alphafold" in low:
-        acc=(re.findall(r"\b[A-Z][0-9][A-Z0-9]{3}[0-9]\b",p.upper()) or ["P01308"])[0];d=search_database("AlphaFold Structure",acc);x=d[0] if isinstance(d,list) and d else {}
-        return f"AlphaFold {acc}: {x.get('gene')} {x.get('organismScientificName')} {x.get('uniprotDescription')}"
+        acc=(re.findall(r"\b[A-Z][0-9][A-Z0-9]{3}[0-9]\b",p.upper()) or ["P01308"])[0];d=search_database("AlphaFold Structure",acc);x=d[0] if isinstance(d,list) and d else {};return f"AlphaFold {acc}: {x.get('gene')} {x.get('organismScientificName')} {x.get('uniprotDescription')}"
     if "doi" in low or "crossref" in low:
-        q=strip_words(p,["search","doi","crossref","for"]) or p;d=search_database("Crossref DOI",q);m=d.get("message",{})
-        return "\n".join(f"- {(x.get('title') or ['Paper'])[0]} | {x.get('DOI')}" for x in m.get("items",[m])[:5])
+        q=strip_words(p,["search","doi","crossref","for"]) or p;d=search_database("Crossref DOI",q);m=d.get("message",{});return "\n".join(f"- {(x.get('title') or ['Paper'])[0]} | {x.get('DOI')}" for x in m.get("items",[m])[:5])
     if "openalex" in low:
-        q=strip_words(p,["search","openalex","for"]) or "gene editing";d=search_database("OpenAlex Research",q)
-        return "\n".join(f"- {x.get('display_name')} ({x.get('publication_year')})" for x in d.get("results",[]))
+        q=strip_words(p,["search","openalex","for"]) or "gene editing";d=search_database("OpenAlex Research",q);return "\n".join(f"- {x.get('display_name')} ({x.get('publication_year')})" for x in d.get("results",[]))
     if "mutation" in low:
         if len(seqs)<2:return "Give original and mutated DNA 😊"
-        diffs=[f"Position {i+1}: {x} → {y}" for i,(x,y) in enumerate(zip(seqs[0],seqs[1])) if x!=y]
-        return "\n".join(diffs) if diffs else "No mutation."
+        diffs=[f"Position {i+1}: {x} → {y}" for i,(x,y) in enumerate(zip(seqs[0],seqs[1])) if x!=y];return "\n".join(diffs) if diffs else "No mutation."
     if "codon" in low:
         if not seqs:return "Paste DNA 😊"
-        seq=seqs[0].replace("U","T");codons=[seq[i:i+3] for i in range(0,len(seq)-2,3)];counts={c:codons.count(c) for c in sorted(set(codons))}
-        return f"{counts}\nProtein `{translate(seq)}`"
+        seq=seqs[0].replace("U","T");codons=[seq[i:i+3] for i in range(0,len(seq)-2,3)];counts={c:codons.count(c) for c in sorted(set(codons))};return f"{counts}\nProtein `{translate(seq)}`"
     if any(x in low for x in ["amino acid","molecular weight","isoelectric","motif","protein stability"]):
         if not prot:return "Paste protein sequence 😊"
-        seq=prot[0];mw=sum(AA_MW.get(a,110) for a in seq)-(len(seq)-1)*18.015;counts={a:seq.count(a) for a in sorted(set(seq))}
-        return f"Length {len(seq)}, MW {mw:.2f} Da, {counts}"
+        seq=prot[0];mw=sum(AA_MW.get(a,110) for a in seq)-(len(seq)-1)*18.015;counts={a:seq.count(a) for a in sorted(set(seq))};return f"Length {len(seq)}, MW {mw:.2f} Da, {counts}"
     if "knockout" in low:return "Choose exon, guide near start codon, check PAM/off-target, Cas9+guide, PCR/sequencing."
     if "knock in" in low or "knock-in" in low:return "Choose site, guide, donor homology arms, Cas9+guide+donor, select/sequence."
     if "off target" in low:return "Paste guide and DNA; confirm with CRISPOR."
@@ -453,7 +431,6 @@ def bio_ai_all(prompt):
     if "nutrition" in low or "diet" in low:return "Protein, vegetables, whole grains, healthy fat, water. Goal?"
     if "emergency" in low:return "🚨 Go hospital/call emergency now for severe signs."
     return None
-
 def process_chat(prompt):
     p=prompt.strip();low=p.lower();st.session_state.chat_pdb="";st.session_state.chat_image=""
     seqs=re.findall(r"\b[ATGCU]{12,}\b",p.upper());nums=[float(x) for x in re.findall(r"\d+(?:\.\d+)?",p)];L=LANG[st.session_state.language]
@@ -462,20 +439,16 @@ def process_chat(prompt):
             return ask_ai(p+"\n\nUploaded file content:\n"+st.session_state.uploaded_text[:8000]) if AI_KEY else "## Uploaded File Summary\n"+st.session_state.uploaded_text[:3000]
         if st.session_state.uploaded_image and any(x in low for x in ["image","picture","snap","photo","explain","analyze","analyse","what is this","summarize"]):
             return ask_ai(p) if AI_KEY else "Image uploaded ✅ BIO AI vision key needed to explain am."
-        if low in ["hi","hello","hey","how far","sannu","bawo ni","ndewo","bonjour","marhaban","good morning","good afternoon"]:
-            return f"{L['hello']} {st.session_state.name} 😊👑 {L['welcome']} *{MOTTO}.*\n\n{L['explore']}"
+        if low in ["hi","hello","hey","how far","sannu","bawo ni","ndewo","bonjour","marhaban","good morning","good afternoon"]:return f"{L['hello']} {st.session_state.name} 😊👑 {L['welcome']} *{MOTTO}.*\n\n{L['explore']}"
         if "motto" in low:return f"**{MOTTO}** 🧬👑"
         if low.startswith("teach me") or low.startswith("lesson"):return bio_ai_vision(p)
         if "abstract" in low or "proposal" in low:return bio_ai_vision(p)
         if "language" in low:return f"Language: **{st.session_state.language}** 🌍"
-        if "save" in low and any(x in low for x in ["this","result","project","answer"]):
-            return "Saved ✅" if st.session_state.last_answer and save_record(st.session_state.last_prompt,"BIO AI Chat",st.session_state.last_answer,"BIO AI") else "Nothing to save."
+        if "save" in low and any(x in low for x in ["this","result","project","answer"]):return "Saved ✅" if st.session_state.last_answer and save_record(st.session_state.last_prompt,"BIO AI Chat",st.session_state.last_answer,"BIO AI") else "Nothing to save."
         if any(x in low for x in ["my records","search records"]):
-            q=strip_words(p,["search","show","my","records","for"]);rows=[r for r in records() if q.lower() in str(r).lower()] if q else records()
-            return "\n".join(f"- **{r.get('name')}** | {r.get('category')}" for r in rows[:20]) if rows else "No record."
+            q=strip_words(p,["search","show","my","records","for"]);rows=[r for r in records() if q.lower() in str(r).lower()] if q else records();return "\n".join(f"- **{r.get('name')}** | {r.get('category')}" for r in rows[:20]) if rows else "No record."
         if any(x in low for x in ["project","generate everything","methodology"]) or ("senna" in low and "glucosidase" in low):
-            topic=strip_words(p,["generate","project","everything","for","my","please"])
-            return generate_project(topic if len(topic)>=15 else "Inhibition of alpha glucosidase enzyme using Senna occidentalis extract")
+            topic=strip_words(p,["generate","project","everything","for","my","please"]);return generate_project(topic if len(topic)>=15 else "Inhibition of alpha glucosidase enzyme using Senna occidentalis extract")
         if "ic50" in low:return "Open IC50 Calculator module 😊"
         if "orf" in low:
             if not seqs:return "Paste DNA 😊"
@@ -486,12 +459,9 @@ def process_chat(prompt):
         if "blast" in low:
             if "check" in low:
                 if not st.session_state.blast_rid:return "No RID."
-                txt=get_text("https://blast.ncbi.nlm.nih.gov/Blast.cgi",{"CMD":"Get","RID":st.session_state.blast_rid,"FORMAT_TYPE":"Text"})
-                return "Still running 😊" if "Status=WAITING" in txt else txt[:6000]
+                txt=get_text("https://blast.ncbi.nlm.nih.gov/Blast.cgi",{"CMD":"Get","RID":st.session_state.blast_rid,"FORMAT_TYPE":"Text"});return "Still running 😊" if "Status=WAITING" in txt else txt[:6000]
             if not seqs:return "Paste sequence 😊"
-            program="blastp" if "protein" in low else "blastn"
-            r=requests.post("https://blast.ncbi.nlm.nih.gov/Blast.cgi",data={"CMD":"Put","PROGRAM":program,"DATABASE":"nr" if program=="blastp" else "nt","QUERY":seqs[0]},timeout=30)
-            m=re.search(r"RID = (\w+)",r.text)
+            program="blastp" if "protein" in low else "blastn";r=requests.post("https://blast.ncbi.nlm.nih.gov/Blast.cgi",data={"CMD":"Put","PROGRAM":program,"DATABASE":"nr" if program=="blastp" else "nt","QUERY":seqs[0]},timeout=30);m=re.search(r"RID = (\w+)",r.text)
             if m:st.session_state.blast_rid=m.group(1);return f"BLAST RID `{m.group(1)}`"
             return "BLAST failed."
         if "align" in low:
@@ -499,8 +469,7 @@ def process_chat(prompt):
             aa,bb,ident,score=align(seqs[0][:500],seqs[1][:500]);return f"Identity {ident:.2f}% Score {score}\n```\n{aa}\n{bb}\n```"
         if any(x in low for x in ["crispr","guide","pam"]):
             if not seqs:return "Paste DNA 😊"
-            seq=seqs[0].replace("U","T");guides=[seq[i:i+20] for i in range(max(0,len(seq)-22)) if seq[i+21:i+23]=="GG"]
-            return f"PAM {[m.start()+1 for m in re.finditer(r'(?=[ATGC]GG)',seq)]}\nGuides {guides[:10]}"
+            seq=seqs[0].replace("U","T");guides=[seq[i:i+20] for i in range(max(0,len(seq)-22)) if seq[i+21:i+23]=="GG"];return f"PAM {[m.start()+1 for m in re.finditer(r'(?=[ATGC]GG)',seq)]}\nGuides {guides[:10]}"
         if "primer" in low:
             if not seqs:return "Paste DNA 😊"
             seq=seqs[0].replace("U","T");return f"Forward `{seq[:20]}` Reverse `{revcomp(seq)[:20]}`"
@@ -509,24 +478,19 @@ def process_chat(prompt):
         if "bmi" in low:return f"BMI {nums[0]/(nums[1]**2):.2f}" if len(nums)>=2 else "BMI weight 70 height 1.7"
         if "dosage" in low or "dose" in low:return f"Dose {nums[0]*nums[1]:.2f} mg" if len(nums)>=2 else "Dosage 10 weight 70"
         if any(x in low for x in ["amr","resistance"]):
-            q=strip_words(p,["search","amr","resistance","gene","for"]) or "blaTEM";d=search_database("AMR Resistance Search",q);res=d.get("result",{})
-            return "\n".join(f"- {res[u].get('name')}: {res[u].get('description','')}" for u in res.get("uids",[]))
+            q=strip_words(p,["search","amr","resistance","gene","for"]) or "blaTEM";d=search_database("AMR Resistance Search",q);res=d.get("result",{});return "\n".join(f"- {res[u].get('name')}: {res[u].get('description','')}" for u in res.get("uids",[]))
         if "pathway" in low:
             q=strip_words(p,["search","pathway","kegg","reactome","for"]) or "apoptosis"
             if "kegg" in low:return search_database("KEGG Pathway",q).get("text","")[:3000]
             d=search_database("Reactome Pathway",q);return "\n".join(re.sub("<[^>]+>","",x.get("name","")) for g in d.get("results",[]) for x in g.get("entries",[])[:5])
         if "clinical trial" in low:
-            q=strip_words(p,["search","clinical","trial","trials","for"]) or "malaria vaccine";d=search_database("Clinical Trials",q)
-            return "\n".join(s.get("protocolSection",{}).get("identificationModule",{}).get("briefTitle","") for s in d.get("studies",[]))
+            q=strip_words(p,["search","clinical","trial","trials","for"]) or "malaria vaccine";d=search_database("Clinical Trials",q);return "\n".join(s.get("protocolSection",{}).get("identificationModule",{}).get("briefTitle","") for s in d.get("studies",[]))
         if "taxonomy" in low:
-            q=strip_words(p,["search","taxonomy","for"]) or "Escherichia coli";d=search_database("NCBI Taxonomy",q);res=d.get("result",{})
-            return "\n".join(f"{res[u].get('scientificname')} {res[u].get('rank')}" for u in res.get("uids",[]))
+            q=strip_words(p,["search","taxonomy","for"]) or "Escherichia coli";d=search_database("NCBI Taxonomy",q);res=d.get("result",{});return "\n".join(f"{res[u].get('scientificname')} {res[u].get('rank')}" for u in res.get("uids",[]))
         pdb=re.search(r"\b[0-9][A-Za-z0-9]{3}\b",p)
         if pdb and any(x in low for x in ["pdb","3d","structure"]):
-            pid=pdb.group().upper();st.session_state.chat_pdb=pid;d=search_database("RCSB PDB Structure",pid)
-            return f"## {d.get('struct',{}).get('title','PDB')}\nPDB {pid}\n3D below 👇"
-        if "alpha" in low and "glucosidase" in low and any(x in low for x in ["3d","structure","enzyme"]):
-            st.session_state.chat_pdb="3CTT";return "Alpha-Glucosidase MGAM O43451 PDB 3CTT\n3D below 👇"
+            pid=pdb.group().upper();st.session_state.chat_pdb=pid;d=search_database("RCSB PDB Structure",pid);return f"## {d.get('struct',{}).get('title','PDB')}\nPDB {pid}\n3D below 👇"
+        if "alpha" in low and "glucosidase" in low and any(x in low for x in ["3d","structure","enzyme"]):st.session_state.chat_pdb="3CTT";return "Alpha-Glucosidase MGAM O43451 PDB 3CTT\n3D below 👇"
         if any(x in low for x in ["compound","aspirin","acarbose","apigenin","emodin","quercetin","kaempferol","chrysophanol","rhein"]):
             name=strip_words(p,["show","me","compound","structure","of","search","for"]) or "aspirin";d=search_database("PubChem Compound",name);x=d.get("PropertyTable",{}).get("Properties",[{}])[0]
             if x.get("CID"):st.session_state.chat_image=f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/{x['CID']}/PNG"
@@ -534,11 +498,9 @@ def process_chat(prompt):
         if any(x in low for x in ["paper","literature","pubmed"]):
             q=strip_words(p,["find","search","papers","paper","literature","pubmed","for","me"]) or p;return papers_text(q)
         if any(x in low for x in ["gene","tp53","brca"]):
-            q=strip_words(p,["search","show","me","gene","for"]) or "TP53";d=search_database("NCBI Gene",q);res=d.get("result",{})
-            return "\n\n".join(f"{res[u].get('name')}\n{res[u].get('description','')}\n{res[u].get('summary','')}" for u in res.get("uids",[])[:3])
+            q=strip_words(p,["search","show","me","gene","for"]) or "TP53";d=search_database("NCBI Gene",q);res=d.get("result",{});return "\n\n".join(f"{res[u].get('name')}\n{res[u].get('description','')}\n{res[u].get('summary','')}" for u in res.get("uids",[])[:3])
         if any(x in low for x in ["protein","uniprot"]):
-            q=strip_words(p,["search","show","me","protein","uniprot","for"]) or "insulin human";d=search_database("UniProt Protein",q)
-            return "\n\n".join(f"{x.get('proteinDescription',{}).get('recommendedName',{}).get('fullName',{}).get('value','Protein')} {x.get('primaryAccession')}\n`{x.get('sequence',{}).get('value','')[:400]}`" for x in d.get("results",[])[:3])
+            q=strip_words(p,["search","show","me","protein","uniprot","for"]) or "insulin human";d=search_database("UniProt Protein",q);return "\n\n".join(f"{x.get('proteinDescription',{}).get('recommendedName',{}).get('fullName',{}).get('value','Protein')} {x.get('primaryAccession')}\n`{x.get('sequence',{}).get('value','')[:400]}`" for x in d.get("results",[])[:3])
         vision=bio_ai_vision(p)
         if vision:return vision
         ans=bio_ai_all(p)
@@ -547,14 +509,13 @@ def process_chat(prompt):
         return papers_text(p)
     except Exception as e:return f"Sorry 😊 BIO error: {e}"
 
-for k,v in {"user":None,"email":"","name":"","edition":"Professional","language":"Nigerian Pidgin","db_result":None,"db_query":"","db_module":"","blast_rid":"","project":"","project_topic":"","chat":[],"last_answer":"","last_prompt":"","chat_pdb":"","chat_image":"","pending_prompt":"","uploaded_text":"","uploaded_image":None,"just_answered":False}.items():
+for k,v in {"user":None,"email":"","name":"","edition":"Professional","language":"Nigerian Pidgin","db_result":None,"db_query":"","db_module":"","blast_rid":"","project":"","project_topic":"","chat":[],"last_answer":"","last_prompt":"","chat_pdb":"","chat_image":"","pending_prompt":"","uploaded_text":"","uploaded_image":None}.items():
     if k not in st.session_state:st.session_state[k]=v
 st.markdown(f"""<div class="bio-hero"><span class="bio-badge">🧬 BIO AI • {st.session_state.language}</span>
 <h2>BIO — Bio Intelligent Oracle</h2><p><i>{MOTTO}</i></p>
-<p>{TOTAL} Modules • {len(GROUPS)} Groups • Research • Drug Discovery • Agriculture • Health • Languages</p>
+<p>{TOTAL} Modules • {len(GROUPS)} Groups • Voice • Camera • Documents • Research</p>
 <p>Built by <b>ATTAH MIRACLE 👑</b></p></div>""",unsafe_allow_html=True)
 if not URL or not KEY:st.error("BIO database connection is not configured.");st.stop()
-
 if not st.session_state.user:
     st.session_state.language=st.selectbox("🌍 Language",list(LANG.keys()),index=list(LANG.keys()).index(st.session_state.language))
     t1,t2,t3=st.tabs(["Login","Sign Up","Forgot Password"])
@@ -567,19 +528,16 @@ if not st.session_state.user:
     with t2:
         name=st.text_input("Full name",key="sn");email=st.text_input("Email",key="se");pw=st.text_input("Password",type="password",key="sp");ed=st.selectbox("Edition",["Public","Professional","Institution"],key="sed")
         if st.button("Create Account"):
-            r=requests.post(f"{URL}/auth/v1/signup",headers=H,json={"email":email,"password":pw,"data":{"full_name":name,"edition":ed}},timeout=20)
-            _=st.success("Account created ✅") if r.ok else st.error(r.text)
+            r=requests.post(f"{URL}/auth/v1/signup",headers=H,json={"email":email,"password":pw,"data":{"full_name":name,"edition":ed}},timeout=20);_=st.success("Account created ✅") if r.ok else st.error(r.text)
     with t3:
         email=st.text_input("Email",key="fe")
         if st.button("Send Reset Email"):
             r=requests.post(f"{URL}/auth/v1/recover",headers=H,json={"email":email},timeout=20);_=st.success("Reset sent ✅") if r.ok else st.error(r.text)
     st.stop()
-
 st.sidebar.markdown(f"## 🧬 BIO\n*{MOTTO}*")
-st.session_state.language=st.sidebar.selectbox("🌍 Language",list(LANG.keys()),index=list(LANG.keys()).index(st.session_state.language))
-L=LANG[st.session_state.language]
-st.sidebar.success(f"👑 {st.session_state.name}\n\n{st.session_state.email}")
-st.sidebar.caption("🟢 BIO AI Online")
+st.session_state.language=st.sidebar.selectbox("🌍 Language",list(LANG.keys()),index=list(LANG.keys()).index(st.session_state.language));L=LANG[st.session_state.language]
+st.sidebar.success(f"👑 {st.session_state.name}\n\n{st.session_state.email}");st.sidebar.caption("🟢 BIO AI Online")
+if st.sidebar.button("🆕 New Chat"):st.session_state.chat=[];st.session_state.last_answer="";st.session_state.last_prompt="";st.session_state.chat_pdb="";st.session_state.chat_image="";st.rerun()
 group=st.sidebar.selectbox("BIO Groups",list(GROUPS.keys()));module=st.sidebar.selectbox("BIO Modules",GROUPS[group])
 if st.sidebar.button("Logout"):st.session_state.user=None;st.rerun()
 st.header(module);st.caption(f"{group} • {st.session_state.language} • {MOTTO}")
@@ -600,35 +558,42 @@ if module=="BIO AI Chat":
                 if st.session_state.chat_pdb:show_3d(f"https://files.rcsb.org/download/{st.session_state.chat_pdb}.pdb",st.session_state.chat_pdb)
                 answer_tools(st.session_state.last_answer,st.session_state.last_prompt or "BIO Answer")
     st.markdown('<div id="bio-latest"></div>',unsafe_allow_html=True);scroll_bottom()
-    if st.button("🗑️ Clear Chat"):st.session_state.chat=[];st.session_state.last_answer="";st.session_state.chat_pdb="";st.session_state.chat_image="";st.rerun()
-    try:
-        chat_value=st.chat_input(L["ask"],accept_file="multiple",file_type=["png","jpg","jpeg","webp","pdf","txt","csv","fasta","fa","md"])
+    c1,c2,c3=st.columns(3)
+    if c1.button("🆕 New Chat",use_container_width=True):st.session_state.chat=[];st.session_state.last_answer="";st.rerun()
+    chat_export="\n\n".join(f"{m['role'].upper()}: {m['content']}" for m in st.session_state.chat)
+    c2.download_button("📤 Export Chat",chat_export,"bio_chat.txt","text/plain",use_container_width=True)
+    if c3.button("🗑️ Clear",use_container_width=True):st.session_state.chat=[];st.session_state.last_answer="";st.session_state.chat_pdb="";st.session_state.chat_image="";st.rerun()
+    try:chat_value=st.chat_input(L["ask"],accept_file="multiple",accept_audio=True,file_type=["png","jpg","jpeg","webp","pdf","txt","csv","fasta","fa","md"])
     except TypeError:
-        chat_value=st.chat_input(L["ask"])
-    prompt="";uploaded_files=[]
+        try:chat_value=st.chat_input(L["ask"],accept_file="multiple",file_type=["png","jpg","jpeg","webp","pdf","txt","csv","fasta","fa","md"])
+        except TypeError:chat_value=st.chat_input(L["ask"])
+    prompt="";uploaded_files=[];audio_file=None
     if chat_value:
         if isinstance(chat_value,str):prompt=chat_value
-        else:prompt=getattr(chat_value,"text","") or "";uploaded_files=getattr(chat_value,"files",[]) or []
+        else:prompt=getattr(chat_value,"text","") or "";uploaded_files=getattr(chat_value,"files",[]) or [];audio_file=getattr(chat_value,"audio",None)
     if uploaded_files:
         for uploaded in uploaded_files:st.session_state.uploaded_text=read_upload(uploaded)
-        if not prompt:prompt="Summarize and explain this uploaded file"
+        if not prompt and not audio_file:prompt="Summarize and explain this uploaded file"
+    if audio_file:
+        st.audio(audio_file)
+        if AI_KEY:
+            with st.spinner("🎙️ BIO dey listen..."):
+                try:prompt=transcribe_audio(audio_file);st.info(f"🎙️ BIO heard: {prompt}")
+                except Exception as e:st.error(f"Voice reading failed: {e}")
+        else:st.warning("Add GEMINI_API_KEY for voice reading.")
     if st.session_state.pending_prompt:prompt=st.session_state.pending_prompt;st.session_state.pending_prompt=""
     if prompt:
         real={"Generate my Senna project":"Generate my Senna occidentalis alpha glucosidase project","Show alpha glucosidase 3D":"Show alpha glucosidase 3D structure"}.get(prompt,prompt)
         st.session_state.chat.append({"role":"user","content":prompt})
         with st.spinner(L["thinking"]+" 💭"):answer=process_chat(real)
-        st.session_state.chat.append({"role":"assistant","content":answer})
-        st.session_state.last_answer=answer;st.session_state.last_prompt=prompt;st.session_state.just_answered=True;st.rerun()
-
+        st.session_state.chat.append({"role":"assistant","content":answer});st.session_state.last_answer=answer;st.session_state.last_prompt=prompt;st.rerun()
 elif module=="BIO AI Assistant":
     topic=st.text_area("Project topic","Inhibition of alpha glucosidase enzyme using Senna occidentalis extract")
     uploaded=st.file_uploader("📸 Snap / Upload supporting file",type=["png","jpg","jpeg","webp","pdf","txt","csv","fasta","fa","md"])
     if uploaded:st.session_state.uploaded_text=read_upload(uploaded)
     if st.button("🤖 Generate Everything"):
         with st.spinner(L["thinking"]):st.session_state.project=generate_project(topic);st.session_state.project_topic=topic
-    if st.session_state.project:
-        st.markdown(st.session_state.project);answer_tools(st.session_state.project,st.session_state.project_topic);scroll_bottom()
-
+    if st.session_state.project:st.markdown(st.session_state.project);answer_tools(st.session_state.project,st.session_state.project_topic);scroll_bottom()
 elif module=="FASTA Analyzer":
     uploaded=st.file_uploader("Upload FASTA",type=["fasta","fa","txt"]);text=uploaded.read().decode(errors="ignore") if uploaded else st.text_area("Paste FASTA",">Seq1\nATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG")
     for name,seq in parse_fasta(text):card(name,[("Length",len(seq)),("GC %",f"{(seq.count('G')+seq.count('C'))/max(len(seq),1)*100:.2f}"),("Protein",translate(seq))]);st.code(seq[:2000])
@@ -668,8 +633,7 @@ elif group=="Databases & Research":
             with st.spinner("Retrieving..."):st.session_state.db_result=search_database(module,q);st.session_state.db_query=q;st.session_state.db_module=module
         except Exception as e:st.error(str(e));st.session_state.db_result=None
     if st.session_state.db_result is not None and st.session_state.db_module==module:
-        show_result(module,st.session_state.db_result)
-        answer_tools(json.dumps(st.session_state.db_result,indent=2)[:12000],f"{module}: {st.session_state.db_query}");scroll_bottom()
+        show_result(module,st.session_state.db_result);answer_tools(json.dumps(st.session_state.db_result,indent=2)[:12000],f"{module}: {st.session_state.db_query}");scroll_bottom()
 elif module in ["Dashboard","Admin Dashboard"]:
     rows=records();c1,c2,c3,c4=st.columns(4);c1.metric("Records",len(rows));c2.metric("Modules",TOTAL);c3.metric("Groups",len(GROUPS));c4.metric("Languages",len(LANG));st.caption("🟢 BIO AI Online")
     cats={}
@@ -679,19 +643,16 @@ elif module in ["Dashboard","Admin Dashboard"]:
 elif module=="Reports and Export":
     rows=records();st.metric("Records",len(rows))
     if rows:
-        out=io.StringIO();w=csv.DictWriter(out,fieldnames=rows[0].keys());w.writeheader();w.writerows(rows)
-        st.download_button("⬇️ CSV",out.getvalue(),"bio_records.csv","text/csv");answer_tools("\n\n".join(str(r) for r in rows),"BIO Report")
+        out=io.StringIO();w=csv.DictWriter(out,fieldnames=rows[0].keys());w.writeheader();w.writerows(rows);st.download_button("⬇️ CSV",out.getvalue(),"bio_records.csv","text/csv");answer_tools("\n\n".join(str(r) for r in rows),"BIO Report")
 elif module=="My Profile":
-    name=st.text_input("Full name",st.session_state.name);st.text_input("Email",st.session_state.email,disabled=True)
-    ed=st.selectbox("Edition",["Public","Professional","Institution"],index=["Public","Professional","Institution"].index(st.session_state.edition))
+    name=st.text_input("Full name",st.session_state.name);st.text_input("Email",st.session_state.email,disabled=True);ed=st.selectbox("Edition",["Public","Professional","Institution"],index=["Public","Professional","Institution"].index(st.session_state.edition))
     if st.button("Save Profile"):
         r=api("POST","/rest/v1/profiles",{"email":st.session_state.email,"full_name":name,"edition":ed});_=st.success("Saved ✅") if r.ok else st.error(r.text)
 elif module=="My Records Search & Edit":
     q=st.text_input("Search records")
     for r in [x for x in records() if q.lower() in str(x).lower()]:
         with st.expander(f"{r.get('name')} | {r.get('category')}"):
-            n=st.text_input("Name",r.get("name",""),key=f"n{r['id']}");d=st.text_area("Details",r.get("details",""),key=f"d{r['id']}");e=st.text_area("Evidence",r.get("evidence",""),key=f"e{r['id']}")
-            answer_tools(d,n);c1,c2=st.columns(2)
+            n=st.text_input("Name",r.get("name",""),key=f"n{r['id']}");d=st.text_area("Details",r.get("details",""),key=f"d{r['id']}");e=st.text_area("Evidence",r.get("evidence",""),key=f"e{r['id']}");answer_tools(d,n);c1,c2=st.columns(2)
             if c1.button("Update",key=f"u{r['id']}"):
                 x=api("PATCH",f"/rest/v1/records?id=eq.{r['id']}",{"name":n,"details":d,"evidence":e});_=st.success("Updated") if x.ok else st.error(x.text)
             if c2.button("Delete",key=f"x{r['id']}"):
@@ -701,13 +662,9 @@ elif module=="Sequence Alignment Tool":
     if a and b:
         aa,bb,ident,score=align(a[:500],b[:500]);st.metric("Identity %",f"{ident:.2f}");st.code(aa+"\n"+bb);answer_tools(f"Identity {ident:.2f}%\n{aa}\n{bb}","Sequence Alignment");scroll_bottom()
 elif group in ["DNA & Genetics","CRISPR & Gene Editing"]:
-    uploaded=st.file_uploader("📸 Upload DNA file",type=["txt","fasta","fa","csv"])
-    seq=clean(read_upload(uploaded) if uploaded else st.text_area("DNA sequence","ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG"))
+    uploaded=st.file_uploader("📸 Upload DNA file",type=["txt","fasta","fa","csv"]);seq=clean(read_upload(uploaded) if uploaded else st.text_area("DNA sequence","ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG"))
     if seq:
-        c1,c2,c3=st.columns(3);c1.metric("Length",len(seq));c2.metric("GC %",f"{(seq.count('G')+seq.count('C'))/len(seq)*100:.2f}");c3.metric("Protein Length",len(translate(seq)))
-        st.bar_chart({b:seq.count(b) for b in "ATGC"});st.code("RNA: "+seq.replace("T","U"));st.code("Protein: "+translate(seq))
-        st.write("PAM:",[m.start()+1 for m in re.finditer(r"(?=[ATGC]GG)",seq)]);st.write("Guides:",[seq[i:i+20] for i in range(max(0,len(seq)-22)) if seq[i+21:i+23]=="GG"][:10])
-        answer_tools(f"DNA {seq}\nRNA {seq.replace('T','U')}\nProtein {translate(seq)}",module);scroll_bottom()
+        c1,c2,c3=st.columns(3);c1.metric("Length",len(seq));c2.metric("GC %",f"{(seq.count('G')+seq.count('C'))/len(seq)*100:.2f}");c3.metric("Protein Length",len(translate(seq)));st.bar_chart({b:seq.count(b) for b in "ATGC"});st.code("RNA: "+seq.replace("T","U"));st.code("Protein: "+translate(seq));st.write("PAM:",[m.start()+1 for m in re.finditer(r"(?=[ATGC]GG)",seq)]);st.write("Guides:",[seq[i:i+20] for i in range(max(0,len(seq)-22)) if seq[i+21:i+23]=="GG"][:10]);answer_tools(f"DNA {seq}\nRNA {seq.replace('T','U')}\nProtein {translate(seq)}",module);scroll_bottom()
 elif group=="Protein & Structure":
     seq=clean(st.text_area("Protein sequence","MKTAYIAKQRQISFVKSHFSRQDILDLWIYHTQGYFP"))
     if seq:st.metric("Length",len(seq));st.metric("MW Da",f"{sum(AA_MW.get(a,110) for a in seq)-(len(seq)-1)*18.015:.2f}");st.bar_chart({a:seq.count(a) for a in sorted(set(seq))});answer_tools(seq,module);scroll_bottom()
@@ -721,8 +678,7 @@ elif module=="Biology Quiz":
     ans=st.radio("ATP organelle?",["Nucleus","Ribosome","Mitochondrion","Golgi"])
     if st.button("Check"):_=st.success("Correct ✅") if ans=="Mitochondrion" else st.error("Mitochondrion")
 else:
-    st.info(f"{module} workspace • {MOTTO}")
-    uploaded=st.file_uploader("📸 Snap / Upload file",type=["png","jpg","jpeg","webp","pdf","txt","csv","fasta","fa","md"])
+    st.info(f"{module} workspace • {MOTTO}");uploaded=st.file_uploader("📸 Snap / Upload file",type=["png","jpg","jpeg","webp","pdf","txt","csv","fasta","fa","md"])
     if uploaded:st.session_state.uploaded_text=read_upload(uploaded)
     title=st.text_input("Title");details=st.text_area("Details",st.session_state.uploaded_text[:4000] if st.session_state.uploaded_text else "");evidence=st.text_area("Evidence")
     if details:answer_tools(details,title or module)
