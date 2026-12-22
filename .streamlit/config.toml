@@ -1,2 +1,9 @@
 [runner]
 magicEnabled = false
+[theme]
+base = "dark"
+primaryColor = "#00c853"
+backgroundColor = "#07130e"
+secondaryBackgroundColor = "#0c2418"
+textColor = "#ffffff"
+font = "sans serif"
