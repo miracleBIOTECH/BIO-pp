@@ -1,7 +1,18 @@
-import streamlit as st,requests,re,math,json
-st.set_page_config(page_title="BIO - Bio Intelligent Oracle",layout="wide")
+import streamlit as st,requests,re,json
+st.set_page_config(page_title="BIO - Bio Intelligent Oracle",layout="wide",page_icon="🧬")
 try:st.set_option("runner.magicEnabled",False)
 except Exception:pass
+
+st.markdown("""
+<style>
+.stApp{background:linear-gradient(180deg,#071a12,#0b2418);color:#eafff2}
+section[data-testid="stSidebar"]{background:#062015}
+h1,h2,h3{color:#7CFFB2!important}
+.stButton>button{background:#00c853;color:white;border-radius:12px;font-weight:700;border:0}
+.stTextInput input,.stTextArea textarea{background:#102e20;color:white;border-radius:10px}
+div[data-testid="stMetric"]{background:#102e20;padding:15px;border-radius:15px;border:1px solid #00c853}
+</style>
+""",unsafe_allow_html=True)
 
 URL=st.secrets.get("SUPABASE_URL","").rstrip("/")
 KEY=st.secrets.get("SUPABASE_KEY","")
@@ -25,8 +36,7 @@ def translate(dna):return "".join(CODON.get(dna[i:i+3],"X") for i in range(0,len
 def api(method,path,data=None,params=None):
     return requests.request(method,f"{URL}{path}",headers=H,json=data,params=params,timeout=20)
 def save_record(title,category,details,evidence=""):
-    data={"user_email":st.session_state.email,"name":title,"category":category,"details":details,"evidence":evidence}
-    r=api("POST","/rest/v1/records",data)
+    r=api("POST","/rest/v1/records",{"user_email":st.session_state.email,"name":title,"category":category,"details":details,"evidence":evidence})
     _=st.success("Saved ✅") if r.ok else st.error(r.text)
 def records():
     r=api("GET","/rest/v1/records",params={"user_email":f"eq.{st.session_state.email}","select":"*","order":"id.desc"})
@@ -45,31 +55,115 @@ def search_database(module,q):
     if module=="PubMed Research":return ncbi("pubmed",q)
     if module=="UniProt Protein":
         return get_json("https://rest.uniprot.org/uniprotkb/search",{"query":q,"format":"json","size":5,"fields":"accession,id,protein_name,gene_names,organism_name,length,sequence"})
-    if module=="RCSB PDB Structure":
-        return get_json(f"https://data.rcsb.org/rest/v1/core/entry/{q.upper()}")
-    if module=="AlphaFold Structure":
-        return get_json(f"https://alphafold.ebi.ac.uk/api/prediction/{q.upper()}")
+    if module=="RCSB PDB Structure":return get_json(f"https://data.rcsb.org/rest/v1/core/entry/{q.upper()}")
+    if module=="AlphaFold Structure":return get_json(f"https://alphafold.ebi.ac.uk/api/prediction/{q.upper()}")
     if module=="PubChem Compound":
         return get_json(f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{requests.utils.quote(q)}/property/Title,MolecularFormula,MolecularWeight,CanonicalSMILES,IUPACName/JSON")
-    if module=="ChEMBL Drug":
-        return get_json("https://www.ebi.ac.uk/chembl/api/data/molecule/search.json",{"q":q,"limit":5})
-    if module=="Ensembl Gene":
-        return get_json(f"https://rest.ensembl.org/lookup/symbol/homo_sapiens/{requests.utils.quote(q)}",{"content-type":"application/json","expand":1})
-    if module=="Europe PMC Research":
-        return get_json("https://www.ebi.ac.uk/europepmc/webservices/rest/search",{"query":q,"format":"json","pageSize":5,"resultType":"core"})
+    if module=="ChEMBL Drug":return get_json("https://www.ebi.ac.uk/chembl/api/data/molecule/search.json",{"q":q,"limit":5})
+    if module=="Ensembl Gene":return get_json(f"https://rest.ensembl.org/lookup/symbol/homo_sapiens/{requests.utils.quote(q)}",{"content-type":"application/json","expand":1})
+    if module=="Europe PMC Research":return get_json("https://www.ebi.ac.uk/europepmc/webservices/rest/search",{"query":q,"format":"json","pageSize":5,"resultType":"core"})
     if module=="Crossref DOI":
         if q.startswith("10."):return get_json(f"https://api.crossref.org/works/{requests.utils.quote(q,safe='')}")
         return get_json("https://api.crossref.org/works",{"query":q,"rows":5})
-    if module=="OpenAlex Research":
-        return get_json("https://api.openalex.org/works",{"search":q,"per-page":5})
+    if module=="OpenAlex Research":return get_json("https://api.openalex.org/works",{"search":q,"per-page":5})
     return {"message":"Database not found"}
 
-for k,v in {"user":None,"email":"","name":"","edition":"Professional","db_result":None,"db_query":""}.items():
+def card(title,lines):
+    with st.container(border=True):
+        st.subheader(title)
+        for k,v in lines:
+            if v not in [None,"",[],{}]:st.write(f"**{k}:** {v}")
+
+def show_result(module,d):
+    try:
+        if isinstance(d,dict) and d.get("message"):st.warning(d["message"]);return
+        if module in ["NCBI Gene","NCBI Nucleotide","PubMed Research"]:
+            res=d.get("result",{})
+            for uid in res.get("uids",[]):
+                x=res.get(uid,{})
+                org=x.get("organism",{})
+                authors=", ".join(a.get("name","") for a in x.get("authors",[]))
+                card(x.get("name") or x.get("title") or f"ID {uid}",[
+                    ("Description",x.get("description")),("Gene ID / UID",uid),
+                    ("Chromosome",x.get("chromosome")),("Organism",org.get("scientificname") if isinstance(org,dict) else org),
+                    ("Accession",x.get("accessionversion")),("Length",x.get("slen")),
+                    ("Journal",x.get("fulljournalname") or x.get("source")),("Published",x.get("pubdate")),
+                    ("Authors",authors),("Summary",x.get("summary"))])
+            return
+        if module=="UniProt Protein":
+            for x in d.get("results",[]):
+                name=x.get("proteinDescription",{}).get("recommendedName",{}).get("fullName",{}).get("value","Protein")
+                genes=", ".join(g.get("geneName",{}).get("value","") for g in x.get("genes",[]))
+                card(name,[("Accession",x.get("primaryAccession")),("UniProt ID",x.get("uniProtkbId")),
+                    ("Gene",genes),("Organism",x.get("organism",{}).get("scientificName")),
+                    ("Length",x.get("sequence",{}).get("length"))])
+                seq=x.get("sequence",{}).get("value","")
+                if seq:st.code(seq)
+            return
+        if module=="RCSB PDB Structure":
+            info=d.get("rcsb_entry_info",{})
+            card(d.get("struct",{}).get("title","PDB Structure"),[
+                ("PDB ID",d.get("entry",{}).get("id")),("Method",", ".join(info.get("experimental_method",[]))),
+                ("Resolution Å",info.get("resolution_combined")),("Molecular Weight",info.get("molecular_weight")),
+                ("Polymer Entities",info.get("polymer_entity_count")),("Released",d.get("rcsb_accession_info",{}).get("initial_release_date"))])
+            return
+        if module=="AlphaFold Structure":
+            for x in d if isinstance(d,list) else [d]:
+                card(x.get("uniprotId","AlphaFold Protein"),[
+                    ("UniProt Accession",x.get("uniprotAccession")),("Gene",x.get("gene")),
+                    ("Organism",x.get("organismScientificName")),("Description",x.get("uniprotDescription")),
+                    ("PDB File",x.get("pdbUrl")),("CIF File",x.get("cifUrl"))])
+            return
+        if module=="PubChem Compound":
+            for x in d.get("PropertyTable",{}).get("Properties",[]):
+                card(x.get("Title","Compound"),[("PubChem CID",x.get("CID")),
+                    ("Molecular Formula",x.get("MolecularFormula")),("Molecular Weight",x.get("MolecularWeight")),
+                    ("SMILES",x.get("CanonicalSMILES")),("IUPAC Name",x.get("IUPACName"))])
+            return
+        if module=="ChEMBL Drug":
+            for x in d.get("molecules",[]):
+                p=x.get("molecule_properties") or {};s=x.get("molecule_structures") or {}
+                card(x.get("pref_name") or x.get("molecule_chembl_id","Drug"),[
+                    ("ChEMBL ID",x.get("molecule_chembl_id")),("Formula",p.get("full_molformula")),
+                    ("Molecular Weight",p.get("full_mwt")),("SMILES",s.get("canonical_smiles")),
+                    ("Max Phase",x.get("max_phase"))])
+            return
+        if module=="Ensembl Gene":
+            card(d.get("display_name","Gene"),[("Ensembl ID",d.get("id")),("Description",d.get("description")),
+                ("Chromosome",d.get("seq_region_name")),("Start",d.get("start")),("End",d.get("end")),
+                ("Strand",d.get("strand")),("Biotype",d.get("biotype")),("Species",d.get("species"))])
+            return
+        if module=="Europe PMC Research":
+            for x in d.get("resultList",{}).get("result",[]):
+                card(x.get("title","Paper"),[("Authors",x.get("authorString")),
+                    ("Journal",x.get("journalInfo",{}).get("journal",{}).get("title")),
+                    ("Year",x.get("pubYear")),("DOI",x.get("doi")),("PMID",x.get("pmid")),
+                    ("Abstract",(x.get("abstractText") or "")[:1200])])
+            return
+        if module=="Crossref DOI":
+            m=d.get("message",{});items=m.get("items",[m])
+            for x in items:
+                authors=", ".join((a.get("given","")+" "+a.get("family","")).strip() for a in x.get("author",[]))
+                card((x.get("title") or ["Paper"])[0],[("Authors",authors),
+                    ("Journal",(x.get("container-title") or [""])[0]),("DOI",x.get("DOI")),
+                    ("Publisher",x.get("publisher")),("Type",x.get("type"))])
+            return
+        if module=="OpenAlex Research":
+            for x in d.get("results",[]):
+                authors=", ".join(a.get("author",{}).get("display_name","") for a in x.get("authorships",[])[:8])
+                card(x.get("display_name","Paper"),[("Authors",authors),("Year",x.get("publication_year")),
+                    ("DOI",x.get("doi")),("Citations",x.get("cited_by_count")),("Type",x.get("type"))])
+            return
+    except Exception as e:
+        st.warning(f"Clean display failed, showing raw data: {e}")
+    with st.expander("Raw Data"):st.json(d)
+
+for k,v in {"user":None,"email":"","name":"","edition":"Professional","db_result":None,"db_query":"","db_module":""}.items():
     if k not in st.session_state:st.session_state[k]=v
 
 TOTAL=sum(len(v) for v in GROUPS.values())
 st.title("🧬 BIO - Bio Intelligent Oracle")
-st.caption(f"{TOTAL} Modules | {len(GROUPS)} Groups | Built by ATTAH MIRACLE 👑")
+st.caption(f"{TOTAL} Modules | {len(GROUPS)} Groups | Databases Connected | Built by ATTAH MIRACLE 👑")
 
 if not URL or not KEY:
     st.error("Supabase secret missing. Add SUPABASE_URL and SUPABASE_KEY in Streamlit Secrets.");st.stop()
@@ -118,25 +212,29 @@ if group=="Databases & Research":
         try:
             with st.spinner("Retrieving data..."):
                 st.session_state.db_result=search_database(module,q)
-                st.session_state.db_query=q
+                st.session_state.db_query=q;st.session_state.db_module=module
         except Exception as e:
             st.session_state.db_result=None;st.error(f"Retrieval failed: {e}")
-    if st.session_state.db_result is not None:
+    if st.session_state.db_result is not None and st.session_state.db_module==module:
         st.success("Data retrieved ✅")
-        st.json(st.session_state.db_result)
+        show_result(module,st.session_state.db_result)
+        with st.expander("View Raw Data"):st.json(st.session_state.db_result)
         if st.button("💾 Save Result to My Records"):
             save_record(f"{module}: {st.session_state.db_query}",module,json.dumps(st.session_state.db_result,indent=2)[:8000],module)
 
 elif module=="Dashboard":
-    rows=records();c1,c2,c3=st.columns(3)
-    c1.metric("My Records",len(rows));c2.metric("BIO Modules",TOTAL);c3.metric("BIO Groups",len(GROUPS))
-    st.dataframe(rows,use_container_width=True) if rows else st.info("No records yet.")
+    rows=records();c1,c2,c3,c4=st.columns(4)
+    c1.metric("My Records",len(rows));c2.metric("BIO Modules",TOTAL)
+    c3.metric("BIO Groups",len(GROUPS));c4.metric("Databases",12)
+    if rows:
+        for r in rows[:20]:
+            card(r.get("name","Record"),[("Category",r.get("category")),("Details",(r.get("details") or "")[:500]),("Source",r.get("evidence"))])
+    else:st.info("No records yet.")
 
 elif module=="My Profile":
     name=st.text_input("Full name",st.session_state.name)
     st.text_input("Email",st.session_state.email,disabled=True)
-    ed=st.selectbox("Edition",["Public","Professional","Institution"],
-        index=["Public","Professional","Institution"].index(st.session_state.edition))
+    ed=st.selectbox("Edition",["Public","Professional","Institution"],index=["Public","Professional","Institution"].index(st.session_state.edition))
     if st.button("Save Profile"):
         r=api("POST","/rest/v1/profiles",{"email":st.session_state.email,"full_name":name,"edition":ed})
         if r.ok:st.session_state.name=name;st.session_state.edition=ed
@@ -165,8 +263,9 @@ elif group in ["DNA & Genetics","CRISPR & Gene Editing"]:
         gc=(seq.count("G")+seq.count("C"))/len(seq)*100
         comp=seq.translate(str.maketrans("ATGC","TACG"))
         c1,c2,c3=st.columns(3);c1.metric("Length",len(seq));c2.metric("GC %",f"{gc:.2f}");c3.metric("Protein Length",len(translate(seq)))
-        st.write("**RNA:**",seq.replace("T","U"));st.write("**Complement:**",comp)
-        st.write("**Protein:**",translate(seq))
+        st.write("**RNA:**");st.code(seq.replace("T","U"))
+        st.write("**Complement:**");st.code(comp)
+        st.write("**Protein:**");st.code(translate(seq))
         st.write("**PAM Sites NGG:**",[m.start()+1 for m in re.finditer(r"(?=[ATGC]GG)",seq)])
         st.write("**Possible Guides:**",[seq[i:i+20] for i in range(max(0,len(seq)-22)) if seq[i+21:i+23]=="GG"][:10])
     title=st.text_input("Record title",module);notes=st.text_area("Notes")
