@@ -4,7 +4,8 @@ import streamlit.components.v1 as components
 try:
     from docx import Document
     from pptx import Presentation
-    from pptx.util import Pt
+    from pptx.util import Pt, Inches
+    from pptx.dml.color import RGBColor
     from openpyxl import Workbook
     from reportlab.lib.pagesizes import A4
     from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
@@ -15,8 +16,7 @@ st.set_page_config(page_title="BIO - Bio Intelligent Oracle",layout="wide",page_
 try: st.set_option("runner.magicEnabled",False)
 except Exception: pass
 MOTTO="Unveiling the Mystery of Life"
-LANG={
-"English":{"hello":"Hello","welcome":"I’m BIO, your friendly research companion.","ask":"Message BIO...","explore":"What shall we explore today?","thinking":"BIO is thinking..."},
+LANG={"English":{"hello":"Hello","welcome":"I’m BIO, your friendly research companion.","ask":"Message BIO...","explore":"What shall we explore today?","thinking":"BIO is thinking..."},
 "Nigerian Pidgin":{"hello":"Hello","welcome":"I be BIO, your friendly research companion.","ask":"Message BIO...","explore":"Wetin we dey explore today?","thinking":"BIO dey think..."},
 "Hausa":{"hello":"Sannu","welcome":"Ni ne BIO, abokin bincikenka.","ask":"Rubuta wa BIO...","explore":"Me za mu bincika yau?","thinking":"BIO yana tunani..."},
 "Yoruba":{"hello":"Bawo ni","welcome":"Emi ni BIO, ore iwadi re.","ask":"Fi ifiranse ranse si BIO...","explore":"Kini a o se iwadi loni?","thinking":"BIO n ronu..."},
@@ -35,8 +35,7 @@ section[data-testid="stSidebar"] *{color:#fff!important}
 h1{color:#fff!important;font-weight:800!important}h2,h3{color:#7cffb2!important;font-weight:800!important}
 p,li,span,label,small{color:#f4fff7!important}.stMarkdown p,.stMarkdown li{font-size:16px;line-height:1.65;color:#f4fff7!important}
 div[data-testid="stTextInput"] div[data-baseweb="input"],div[data-testid="stTextArea"] div[data-baseweb="textarea"],
-div[data-testid="stNumberInput"] div[data-baseweb="input"],div[data-baseweb="select"]>div,div[data-baseweb="base-input"]{
-background:#0c2418!important;color:#fff!important;border:1px solid #00c853!important;border-radius:16px!important}
+div[data-testid="stNumberInput"] div[data-baseweb="input"],div[data-baseweb="select"]>div,div[data-baseweb="base-input"]{background:#0c2418!important;color:#fff!important;border:1px solid #00c853!important;border-radius:16px!important}
 input,textarea{background:#0c2418!important;color:#fff!important;-webkit-text-fill-color:#fff!important;caret-color:#7cffb2!important}
 input::placeholder,textarea::placeholder{color:#b7ffce!important;-webkit-text-fill-color:#b7ffce!important;opacity:1!important}
 input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #0c2418 inset!important;-webkit-text-fill-color:#fff!important}
@@ -44,8 +43,7 @@ div[data-baseweb="select"] span,div[data-baseweb="select"] input{color:#fff!impo
 div[data-baseweb="popover"],ul[data-testid="stSelectboxVirtualDropdown"]{background:#0c2418!important;color:#fff!important}
 li[role="option"]{background:#0c2418!important;color:#fff!important}li[role="option"]:hover{background:#14532d!important}
 div[data-testid="stBottom"],div[data-testid="stBottom"]>div{background:#07130e!important}
-div[data-testid="stChatInput"],div[data-testid="stChatInput"]>div,div[data-testid="stChatInput"] div[data-baseweb="textarea"]{
-background:#0c2418!important;color:#fff!important;border:1px solid #00c853!important;border-radius:28px!important}
+div[data-testid="stChatInput"],div[data-testid="stChatInput"]>div,div[data-testid="stChatInput"] div[data-baseweb="textarea"]{background:#0c2418!important;color:#fff!important;border:1px solid #00c853!important;border-radius:28px!important}
 div[data-testid="stChatInput"] textarea{background:#0c2418!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font-size:17px!important}
 div[data-testid="stChatInput"] button{background:#00c853!important;color:#fff!important}
 div[data-testid="stChatMessage"]{background:rgba(13,42,27,.94)!important;border:1px solid #1f6f43!important;border-radius:24px!important;padding:16px!important;margin-bottom:14px!important}
@@ -63,8 +61,7 @@ code{color:#bbf7d0!important;background:#052e16!important}pre{background:#04140c
 URL=st.secrets.get("SUPABASE_URL","").strip().rstrip("/");KEY=st.secrets.get("SUPABASE_KEY","").strip()
 AI_KEY=st.secrets.get("GEMINI_API_KEY","").strip().strip('"').strip("'");AI_MODEL=st.secrets.get("GEMINI_MODEL","gemini-2.5-flash").strip()
 H={"apikey":KEY,"Authorization":f"Bearer {KEY}","Content-Type":"application/json","Prefer":"return=representation"}
-GROUPS={
-"BIO AI":["BIO AI Chat","BIO AI Assistant","Document Studio","Presentation Studio","Spreadsheet Studio"],
+GROUPS={"BIO AI":["BIO AI Chat","BIO AI Assistant","Document Studio","Presentation Studio","Spreadsheet Studio"],
 "Databases & Research":["Global Search","NCBI Gene","NCBI Nucleotide","NCBI Taxonomy","PubMed Research","UniProt Protein","RCSB PDB Structure","AlphaFold Structure","PubChem Compound","ChEMBL Drug","Ensembl Gene","Europe PMC Research","Crossref DOI","OpenAlex Research","Reactome Pathway","KEGG Pathway","AMR Resistance Search","Clinical Trials","BLAST Search"],
 "DNA & Genetics":["DNA Sequence Analyzer","RNA Transcription Tool","Protein Translation Tool","GC Content Calculator","DNA Complement Finder","Mutation Detector","Codon Usage Analyzer","Sequence Alignment Tool","Primer Design Assistant","FASTA Analyzer","ORF Finder","Phylogenetic Tree Builder"],
 "Protein & Structure":["Protein Sequence Analyzer","Amino Acid Composition","Molecular Weight Calculator","Isoelectric Point Calculator","Protein Stability Checker","Motif Finder","Protein Structure Assistant"],
@@ -99,14 +96,9 @@ def card(title,lines):
 def speak(text):
     t=re.sub(r"[#*`_>]","",text)[:900];components.html(f"""<button onclick="speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance({json.dumps(t)}))" style="background:#00c853;color:white;border:0;border-radius:999px;padding:10px 18px;font-weight:700;width:100%">🔊 Listen</button>""",height=50)
 def copy_button(text,label="📋 Copy"):
-    components.html(f"""<button id="bioCopy" style="background:#102e20;color:white;border:1px solid #00c853;border-radius:999px;padding:10px 18px;font-weight:800;cursor:pointer;width:100%">{label}</button>
-    <script>document.getElementById("bioCopy").onclick=async function(){{const txt={json.dumps(text)};
-    try{{await window.parent.navigator.clipboard.writeText(txt);}}catch(e){{const ta=window.parent.document.createElement("textarea");ta.value=txt;window.parent.document.body.appendChild(ta);ta.select();window.parent.document.execCommand("copy");ta.remove();}}
-    this.innerText="✅ Copied";setTimeout(()=>this.innerText="{label}",1800);}};</script>""",height=52)
+    components.html(f"""<button id="bioCopy" style="background:#102e20;color:white;border:1px solid #00c853;border-radius:999px;padding:10px 18px;font-weight:800;cursor:pointer;width:100%">{label}</button><script>document.getElementById("bioCopy").onclick=async function(){{const txt={json.dumps(text)};try{{await window.parent.navigator.clipboard.writeText(txt);}}catch(e){{const ta=window.parent.document.createElement("textarea");ta.value=txt;window.parent.document.body.appendChild(ta);ta.select();window.parent.document.execCommand("copy");ta.remove();}}this.innerText="✅ Copied";setTimeout(()=>this.innerText="{label}",1800);}};</script>""",height=52)
 def scroll_bottom():
-    components.html("""<script>function bioScroll(){const d=window.parent.document;const main=d.querySelector('section.main');
-    if(main){main.scrollTo({top:main.scrollHeight,behavior:'smooth'});}window.parent.scrollTo({top:999999,behavior:'smooth'});}
-    setTimeout(bioScroll,100);setTimeout(bioScroll,600);setTimeout(bioScroll,1400);setTimeout(bioScroll,2500);</script>""",height=0)
+    components.html("""<script>function bioScroll(){const d=window.parent.document;const main=d.querySelector('section.main');if(main){main.scrollTo({top:main.scrollHeight,behavior:'smooth'});}window.parent.scrollTo({top:999999,behavior:'smooth'});}setTimeout(bioScroll,100);setTimeout(bioScroll,600);setTimeout(bioScroll,1400);setTimeout(bioScroll,2500);</script>""",height=0)
 def make_docx(title,text):
     doc=Document();doc.add_heading("BIO — Bio Intelligent Oracle",0);doc.add_paragraph(MOTTO);doc.add_heading(title,1)
     for line in text.splitlines():
@@ -125,12 +117,25 @@ def make_pdf(title,text):
         if line:story.append(Paragraph(line.replace("&","&amp;").replace("<","&lt;"),styles["Normal"]));story.append(Spacer(1,6))
     story.append(Paragraph("Built by ATTAH MIRACLE",styles["Normal"]));SimpleDocTemplate(bio,pagesize=A4).build(story);return bio.getvalue()
 def make_pptx(title,text):
-    prs=Presentation();slide=prs.slides.add_slide(prs.slide_layouts[0]);slide.shapes.title.text=title[:120];slide.placeholders[1].text=f"BIO — Bio Intelligent Oracle\n{MOTTO}\nBuilt by ATTAH MIRACLE"
+    prs=Presentation()
+    def bg(slide,color="07130E"):
+        fill=slide.background.fill;fill.solid();fill.fore_color.rgb=RGBColor.from_string(color)
+    def style_text(shape,size=20,color="FFFFFF",bold=False):
+        for p in shape.text_frame.paragraphs:
+            for r in p.runs:r.font.size=Pt(size);r.font.color.rgb=RGBColor.from_string(color);r.font.bold=bold;r.font.name="Calibri"
+    slide=prs.slides.add_slide(prs.slide_layouts[6]);bg(slide)
+    box=slide.shapes.add_textbox(Inches(0.7),Inches(1.0),Inches(8.5),Inches(0.8));box.text_frame.text="🧬 BIO";style_text(box,28,"7CFFB2",True)
+    box=slide.shapes.add_textbox(Inches(0.7),Inches(1.9),Inches(8.5),Inches(1.6));box.text_frame.word_wrap=True;box.text_frame.text=title.title();style_text(box,40,"FFFFFF",True)
+    box=slide.shapes.add_textbox(Inches(0.7),Inches(4.1),Inches(8.5),Inches(1.4));box.text_frame.text=f"Bio Intelligent Oracle\n{MOTTO}\nBuilt by ATTAH MIRACLE";style_text(box,20,"BBF7D0")
     lines=[re.sub(r"[*`#]","",x).strip("- ").strip() for x in text.splitlines() if x.strip()]
     for i in range(0,min(len(lines),40),5):
-        slide=prs.slides.add_slide(prs.slide_layouts[1]);slide.shapes.title.text=f"Slide {i//5+1}";tf=slide.placeholders[1].text_frame;tf.clear()
+        slide=prs.slides.add_slide(prs.slide_layouts[6]);bg(slide,"0C2418")
+        box=slide.shapes.add_textbox(Inches(0.6),Inches(0.35),Inches(8.8),Inches(0.7));box.text_frame.text=f"🧬 Slide {i//5+1}";style_text(box,30,"7CFFB2",True)
+        box=slide.shapes.add_textbox(Inches(0.8),Inches(1.3),Inches(8.4),Inches(5.2));tf=box.text_frame;tf.word_wrap=True;tf.clear()
         for j,line in enumerate(lines[i:i+5]):
-            p=tf.paragraphs[0] if j==0 else tf.add_paragraph();p.text=line[:180];p.font.size=Pt(20)
+            p=tf.paragraphs[0] if j==0 else tf.add_paragraph();p.text="• "+line[:180];p.space_after=Pt(14)
+        style_text(box,21,"FFFFFF")
+        box=slide.shapes.add_textbox(Inches(0.6),Inches(6.9),Inches(8.8),Inches(0.4));box.text_frame.text="BIO — Unveiling the Mystery of Life";style_text(box,12,"BBF7D0")
     bio=io.BytesIO();prs.save(bio);return bio.getvalue()
 def make_xlsx(title,text):
     wb=Workbook();ws=wb.active;ws.title="BIO";ws.append(["BIO — Bio Intelligent Oracle"]);ws.append([MOTTO]);ws.append([title]);ws.append([])
@@ -174,10 +179,7 @@ def show_3d(pdb_url,title="Protein"):
     try:
         pdb=requests.get(pdb_url,timeout=30).text
         if "ATOM" not in pdb:st.error("Structure download failed.");return
-        components.html(f"""<script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.4.2/3Dmol-min.js"></script>
-        <div id="v" style="width:100%;height:500px;position:relative;background:#07130e;border-radius:22px"></div>
-        <script>let v=$3Dmol.createViewer("v",{{backgroundColor:"#07130e"}});v.addModel({json.dumps(pdb)},"pdb");
-        v.setStyle({{}},{{cartoon:{{color:"spectrum"}}}});v.zoomTo();v.render();v.spin(true);</script>""",height=520)
+        components.html(f"""<script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.4.2/3Dmol-min.js"></script><div id="v" style="width:100%;height:500px;position:relative;background:#07130e;border-radius:22px"></div><script>let v=$3Dmol.createViewer("v",{{backgroundColor:"#07130e"}});v.addModel({json.dumps(pdb)},"pdb");v.setStyle({{}},{{cartoon:{{color:"spectrum"}}}});v.zoomTo();v.render();v.spin(true);</script>""",height=520)
     except Exception as e:st.error(str(e))
 def align(a,b):
     n,m=len(a),len(b);dp=[[0]*(m+1) for _ in range(n+1)]
@@ -333,51 +335,10 @@ def generate_project(topic):
     except Exception:papers=[]
     refs=[f"{i}. {p.get('authorString','')} ({p.get('pubYear','')}). {re.sub('<[^>]+>','',p.get('title',''))} DOI: {p.get('doi','')}" for i,p in enumerate(papers,1)]
     lit="\n".join(f"- **{re.sub('<[^>]+>','',p.get('title','Paper'))}** ({p.get('pubYear','')})\n  {re.sub('<[^>]+>','',(p.get('abstractText') or ''))[:500]}" for p in papers) or "No literature found."
-    return f"""# {title}
-## Abstract
-This project investigates: {topic}.
-## Introduction
-Diabetes is characterized by high blood glucose. Alpha-glucosidase breaks carbohydrates into glucose; inhibiting it reduces post-meal glucose absorption.
-## Aim
-To investigate inhibition of alpha-glucosidase by the selected extract.
-## Objectives
-- Prepare extract
-- Screen phytochemicals
-- Determine percentage inhibition
-- Calculate IC50
-- Compare with acarbose
-- Identify compounds and perform docking
-## Literature
-{lit}
-## Compounds
-Apigenin, chrysophanol, emodin, rhein, quercetin, kaempferol. Standard: acarbose.
-## Enzyme
-MGAM, UniProt O43451, PDB 3CTT.
-## Methodology
-Collect, dry, grind, extract, concentrate, screen, prepare concentrations, incubate with enzyme, add pNPG, read absorbance at 405 nm, calculate inhibition and IC50.
-## Formula
-Percentage inhibition = [(Control - Sample) / Control] x 100
-## References
-{chr(10).join(refs)}
-"""
+    return f"# {title}\n## Abstract\nThis project investigates: {topic}.\n## Introduction\nDiabetes is characterized by high blood glucose. Alpha-glucosidase breaks carbohydrates into glucose; inhibiting it reduces post-meal glucose absorption.\n## Aim\nTo investigate inhibition of alpha-glucosidase by the selected extract.\n## Objectives\n- Prepare extract\n- Screen phytochemicals\n- Determine percentage inhibition\n- Calculate IC50\n- Compare with acarbose\n- Identify compounds and perform docking\n## Literature\n{lit}\n## Compounds\nApigenin, chrysophanol, emodin, rhein, quercetin, kaempferol. Standard: acarbose.\n## Enzyme\nMGAM, UniProt O43451, PDB 3CTT.\n## Methodology\nCollect, dry, grind, extract, concentrate, screen, prepare concentrations, incubate with enzyme, add pNPG, read absorbance at 405 nm, calculate inhibition and IC50.\n## Formula\nPercentage inhibition = [(Control - Sample) / Control] x 100\n## References\n{chr(10).join(refs)}\n"
 def local_document(prompt):
     topic=strip_words(prompt,["write","generate","make","create","assignment","document","report","letter","presentation","slides","quiz","with","answers","on","for"]) or prompt
-    return f"""# {topic.title()}
-## Introduction
-This document discusses {topic}. It explains the background, importance, major concepts and practical applications.
-## Main Discussion
-- Definition and background of {topic}
-- Key principles and mechanisms
-- Importance in biology, health and research
-- Current applications and examples
-- Challenges and future directions
-## Literature Evidence
-{papers_text(topic)}
-## Conclusion
-{topic.title()} remains important for scientific understanding and future research. More evidence-based studies will improve its application.
-## References
-Search Europe PMC and PubMed for peer-reviewed references on {topic}.
-"""
+    return f"# {topic.title()}\n## Introduction\nThis document discusses {topic}. It explains the background, importance, major concepts and practical applications.\n## Main Discussion\n- Definition and background of {topic}\n- Key principles and mechanisms\n- Importance in biology, health and research\n- Current applications and examples\n- Challenges and future directions\n## Literature Evidence\n{papers_text(topic)}\n## Conclusion\n{topic.title()} remains important for scientific understanding and future research. More evidence-based studies will improve its application.\n## References\nSearch Europe PMC and PubMed for peer-reviewed references on {topic}.\n"
 def gemini(parts):
     if not AI_KEY:raise Exception("GEMINI_API_KEY missing")
     last=""
@@ -561,10 +522,7 @@ def process_chat(prompt):
     except Exception as e:return f"Sorry 😊 BIO error: {e}"
 for k,v in {"user":None,"email":"","name":"","edition":"Professional","language":"Nigerian Pidgin","db_result":None,"db_query":"","db_module":"","blast_rid":"","project":"","project_topic":"","chat":[],"last_answer":"","last_prompt":"","chat_pdb":"","chat_image":"","pending_prompt":"","uploaded_text":"","uploaded_image":None}.items():
     if k not in st.session_state:st.session_state[k]=v
-st.markdown(f"""<div class="bio-hero"><span class="bio-badge">🧬 BIO AI • {st.session_state.language}</span>
-<h2>BIO — Bio Intelligent Oracle</h2><p><i>{MOTTO}</i></p>
-<p>{TOTAL} Modules • {len(GROUPS)} Groups • Voice • Camera • Documents • Presentations • Research</p>
-<p>Built by <b>ATTAH MIRACLE 👑</b></p></div>""",unsafe_allow_html=True)
+st.markdown(f"""<div class="bio-hero"><span class="bio-badge">🧬 BIO AI • {st.session_state.language}</span><h2>BIO — Bio Intelligent Oracle</h2><p><i>{MOTTO}</i></p><p>{TOTAL} Modules • {len(GROUPS)} Groups • Voice • Camera • Documents • Green Presentations • Research</p><p>Built by <b>ATTAH MIRACLE 👑</b></p></div>""",unsafe_allow_html=True)
 if not URL or not KEY:st.error("BIO database connection is not configured.");st.stop()
 if not st.session_state.user:
     st.session_state.language=st.selectbox("🌍 Language",list(LANG.keys()),index=list(LANG.keys()).index(st.session_state.language))
@@ -592,8 +550,7 @@ group=st.sidebar.selectbox("BIO Groups",list(GROUPS.keys()));module=st.sidebar.s
 if st.sidebar.button("Logout"):st.session_state.user=None;st.rerun()
 st.header(module);st.caption(f"{group} • {st.session_state.language} • {MOTTO}")
 if module=="BIO AI Chat":
-    st.markdown(f"""<div class="bio-hero"><span class="bio-badge">Friendly AI • {st.session_state.language}</span>
-    <h2>{L['hello']} {st.session_state.name} 😊</h2><p>{L['welcome']}<br><i>{MOTTO}</i></p><p>{L['explore']}</p></div>""",unsafe_allow_html=True)
+    st.markdown(f"""<div class="bio-hero"><span class="bio-badge">Friendly AI • {st.session_state.language}</span><h2>{L['hello']} {st.session_state.name} 😊</h2><p>{L['welcome']}<br><i>{MOTTO}</i></p><p>{L['explore']}</p></div>""",unsafe_allow_html=True)
     suggestions=["Generate my Senna project","Write assignment on CRISPR gene editing","Create presentation on DNA","Show alpha glucosidase 3D","Teach me CRISPR","Write letter to my lecturer","Quiz with answers on protein","Search AMR blaTEM"]
     cols=st.columns(2)
     for i,s in enumerate(suggestions):
