@@ -4,6 +4,8 @@ from urllib.parse import quote
 import numpy as np,pandas as pd,requests,streamlit as st
 import streamlit.components.v1 as components
 st.set_page_config(page_title="BIO - Bio Intelligent Oracle",layout="wide")
+try:st.set_option("runner.magicEnabled",False)
+except Exception:pass
 st.markdown("<style>.block-container{padding:1rem .7rem}button{width:100%}@media(max-width:700px){h1{font-size:1.7rem}}</style>",unsafe_allow_html=True)
 st.title("🧬 BIO - Bio Intelligent Oracle");st.caption("Unveiling the Mystery of Life. Built in Abuja, Nigeria, for the World. v21.0")
 st.sidebar.warning("Scientific Responsibility: BIO predictions are computational. Laboratory validation and professional oversight required. Health Assistant does not diagnose or prescribe.")
