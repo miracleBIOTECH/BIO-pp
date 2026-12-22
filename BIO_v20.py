@@ -1,10 +1,13 @@
-import streamlit as st,requests,re,math
+import streamlit as st,requests,re
 st.set_page_config(page_title="BIO - Bio Intelligent Oracle",layout="wide")
 try:st.set_option("runner.magicEnabled",False)
 except Exception:pass
 
-URL=st.secrets.get("SUPABASE_URL","").rstrip("/")
-KEY=st.secrets.get("SUPABASE_KEY","")
+URL=str(st.secrets.get("SUPABASE_URL","")).strip().strip('"').strip("'").rstrip("/")
+KEY=str(st.secrets.get("SUPABASE_KEY","")).strip().strip('"').strip("'")
+if URL and not URL.startswith("http"):URL="https://"+URL
+if not URL or not KEY:
+    st.error("Supabase secret missing. Add SUPABASE_URL and SUPABASE_KEY for Streamlit Secrets.");st.stop()
 H={"apikey":KEY,"Authorization":f"Bearer {KEY}","Content-Type":"application/json","Prefer":"return=representation"}
 
 GROUPS={
@@ -24,8 +27,7 @@ def translate(dna):return "".join(CODON.get(dna[i:i+3],"X") for i in range(0,len
 def api(method,path,data=None,params=None):
     return requests.request(method,f"{URL}{path}",headers=H,json=data,params=params,timeout=20)
 def save_record(title,category,details,evidence=""):
-    data={"user_email":st.session_state.email,"name":title,"category":category,"details":details,"evidence":evidence}
-    r=api("POST","/rest/v1/records",data)
+    r=api("POST","/rest/v1/records",{"user_email":st.session_state.email,"name":title,"category":category,"details":details,"evidence":evidence})
     _=st.success("Saved ✅") if r.ok else st.error(r.text)
 def records():
     r=api("GET","/rest/v1/records",params={"user_email":f"eq.{st.session_state.email}","select":"*","order":"id.desc"})
@@ -44,7 +46,7 @@ if not st.session_state.user:
         pw=st.text_input("Password",type="password",key="lp")
         ed=st.selectbox("Edition",["Public","Professional","Institution"],key="led")
         if st.button("Login"):
-            r=requests.post(f"{URL}/auth/v1/token?grant_type=password",headers=H,json={"email":email,"password":pw})
+            r=requests.post(f"{URL}/auth/v1/token?grant_type=password",headers=H,json={"email":email,"password":pw},timeout=20)
             if r.ok:
                 st.session_state.user=r.json();st.session_state.email=email
                 st.session_state.name=name;st.session_state.edition=ed;st.rerun()
@@ -54,21 +56,19 @@ if not st.session_state.user:
         pw=st.text_input("Password",type="password",key="sp")
         ed=st.selectbox("Edition",["Public","Professional","Institution"],key="sed")
         if st.button("Create Account"):
-            r=requests.post(f"{URL}/auth/v1/signup",headers=H,json={"email":email,"password":pw,"data":{"full_name":name,"edition":ed}})
+            r=requests.post(f"{URL}/auth/v1/signup",headers=H,json={"email":email,"password":pw,"data":{"full_name":name,"edition":ed}},timeout=20)
             _=st.success("Account created ✅ Now login.") if r.ok else st.error(r.text)
     with tab3:
         email=st.text_input("Email",key="fe")
         if st.button("Send Reset Email"):
-            r=requests.post(f"{URL}/auth/v1/recover",headers=H,json={"email":email})
+            r=requests.post(f"{URL}/auth/v1/recover",headers=H,json={"email":email},timeout=20)
             _=st.success("Reset email sent ✅") if r.ok else st.error(r.text)
     st.stop()
 
 st.sidebar.success(f"👑 {st.session_state.name}\n\n{st.session_state.email}")
 group=st.sidebar.selectbox("BIO Groups",list(GROUPS.keys()))
 module=st.sidebar.selectbox("BIO Modules",GROUPS[group])
-if st.sidebar.button("Logout"):
-    st.session_state.user=None;st.rerun()
-
+if st.sidebar.button("Logout"):st.session_state.user=None;st.rerun()
 st.header(module);st.caption(group)
 
 if module=="Dashboard":
@@ -109,8 +109,7 @@ elif group in ["DNA & Genetics","CRISPR & Gene Editing"]:
         gc=(seq.count("G")+seq.count("C"))/len(seq)*100
         comp=seq.translate(str.maketrans("ATGC","TACG"))
         c1,c2,c3=st.columns(3);c1.metric("Length",len(seq));c2.metric("GC %",f"{gc:.2f}");c3.metric("Protein Length",len(translate(seq)))
-        st.write("**RNA:**",seq.replace("T","U"));st.write("**Complement:**",comp)
-        st.write("**Protein:**",translate(seq))
+        st.write("**RNA:**",seq.replace("T","U"));st.write("**Complement:**",comp);st.write("**Protein:**",translate(seq))
         st.write("**PAM Sites NGG:**",[m.start()+1 for m in re.finditer(r"(?=[ATGC]GG)",seq)])
         st.write("**Possible Guides:**",[seq[i:i+20] for i in range(max(0,len(seq)-22)) if seq[i+21:i+23]=="GG"][:10])
     title=st.text_input("Record title",module);notes=st.text_area("Notes")
