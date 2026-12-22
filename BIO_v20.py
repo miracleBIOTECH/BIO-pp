@@ -1,5 +1,5 @@
 # BIO - Bio Intelligent Oracle | Unveiling the Mystery of Life | Built by ATTAH MIRACLE
-import streamlit as st, requests, re, json, csv, io, math
+import streamlit as st, requests, re, json, csv, io, math, base64
 import streamlit.components.v1 as components
 st.set_page_config(page_title="BIO - Bio Intelligent Oracle",layout="wide",page_icon="🧬")
 try: st.set_option("runner.magicEnabled",False)
@@ -41,13 +41,14 @@ div[data-testid="stChatInput"] button{background:#00c853!important;color:#fff!im
 div[data-testid="stChatMessage"]{background:rgba(13,42,27,.94)!important;border:1px solid #1f6f43!important;border-radius:24px!important;padding:16px!important;margin-bottom:14px!important}
 div[data-testid="stChatMessage"] *{color:#f4fff7!important}
 .stButton>button{background:linear-gradient(135deg,#00c853,#00a86b)!important;color:#fff!important;border:0!important;border-radius:999px!important;padding:10px 18px!important;font-weight:700!important}
-.stDownloadButton>button{background:#102e20!important;color:#fff!important;border:1px solid #00c853!important;border-radius:999px!important;font-weight:700!important}
+.stDownloadButton>button{background:#102e20!important;color:#fff!important;border:1px solid #00c853!important;border-radius:999px!important;font-weight:700!important;width:100%}
 button[data-baseweb="tab"]{color:#d1fae5!important;font-weight:700!important}button[data-baseweb="tab"][aria-selected="true"]{color:#7cffb2!important}
 div[data-testid="stMetric"],div[data-testid="stExpander"],div[data-testid="stFileUploader"]{background:rgba(16,46,32,.92)!important;border:1px solid #1f6f43!important;border-radius:20px!important;color:#fff!important}
 div[data-testid="stFileUploader"] *{color:#fff!important}
 .bio-hero{background:linear-gradient(135deg,rgba(0,200,83,.24),rgba(16,46,32,.94));border:1px solid #22c55e;border-radius:28px;padding:28px;text-align:center;margin:18px 0}
 .bio-hero h2{font-size:34px;margin:0;color:#fff!important}.bio-hero p{font-size:17px;color:#dcfce7!important}
 .bio-badge{display:inline-block;background:#00c853;color:#fff!important;padding:6px 14px;border-radius:999px;font-weight:800;font-size:13px}
+.latest{background:linear-gradient(135deg,rgba(0,200,83,.28),rgba(13,42,27,.98));border:2px solid #00e676;border-radius:26px;padding:22px;margin:18px 0}
 code{color:#bbf7d0!important;background:#052e16!important}pre{background:#04140c!important;border:1px solid #14532d;border-radius:16px}
 </style>""",unsafe_allow_html=True)
 
@@ -92,7 +93,41 @@ def card(title,lines):
             if v not in [None,"",[],{}]:st.write(f"**{k}:** {v}")
 def speak(text):
     t=re.sub(r"[#*`_>]","",text)[:900]
-    components.html(f"""<button onclick="speechSynthesis.speak(new SpeechSynthesisUtterance({json.dumps(t)}))" style="background:#00c853;color:white;border:0;border-radius:999px;padding:10px 18px;font-weight:700">🔊 Listen</button>""",height=50)
+    components.html(f"""<button onclick="speechSynthesis.speak(new SpeechSynthesisUtterance({json.dumps(t)}))" style="background:#00c853;color:white;border:0;border-radius:999px;padding:10px 18px;font-weight:700;width:100%">🔊 Listen</button>""",height=50)
+def copy_button(text):
+    components.html(f"""<button onclick="navigator.clipboard.writeText({json.dumps(text)});this.innerText='✅ Copied!'" style="background:#00c853;color:white;border:0;border-radius:999px;padding:11px 18px;font-weight:800;width:100%;cursor:pointer">📋 Copy Answer</button>""",height=52)
+def scroll_latest():
+    components.html("""<script>const d=window.parent.document;d.querySelectorAll('section.main')[0]?.scrollTo({top:0,behavior:'smooth'});window.parent.scrollTo({top:0,behavior:'smooth'});</script>""",height=0)
+def answer_tools(text,title="BIO Answer"):
+    if not text:return
+    plain=re.sub(r"<[^>]+>","",text)
+    html_doc=f"<html><head><meta charset='utf-8'><title>{title}</title><style>body{{font-family:Arial;line-height:1.6;margin:40px}}h1{{color:#087f3f}}</style></head><body><h1>BIO — Bio Intelligent Oracle</h1><p><i>{MOTTO}</i></p><h2>{title}</h2><pre style='white-space:pre-wrap;font-family:Arial'>{plain}</pre><hr><p>Built by ATTAH MIRACLE</p></body></html>"
+    c1,c2,c3,c4=st.columns(4)
+    with c1:copy_button(plain)
+    with c2:st.download_button("📄 Word .doc",html_doc,"bio_answer.doc","application/msword",use_container_width=True)
+    with c3:st.download_button("⬇️ Markdown",plain,"bio_answer.md","text/markdown",use_container_width=True)
+    with c4:st.download_button("⬇️ TXT",plain,"bio_answer.txt","text/plain",use_container_width=True)
+    c5,c6,c7=st.columns(3)
+    with c5:st.download_button("🌐 HTML / PDF-ready",html_doc,"bio_answer.html","text/html",use_container_width=True)
+    with c6:speak(plain)
+    with c7:
+        if st.button("💾 Save to Records",use_container_width=True):save_record(title,"BIO AI Chat",plain,"BIO AI")
+def read_upload(uploaded):
+    if not uploaded:return ""
+    name=uploaded.name.lower();data=uploaded.getvalue()
+    if name.endswith((".png",".jpg",".jpeg",".webp")):
+        st.image(data,caption=uploaded.name,use_container_width=True)
+        st.session_state.uploaded_image=(uploaded.type or "image/jpeg",base64.b64encode(data).decode())
+        return f"[Image uploaded: {uploaded.name}]"
+    if name.endswith(".pdf"):
+        try:
+            import fitz
+            doc=fitz.open(stream=data,filetype="pdf");text="\n".join(page.get_text() for page in doc)[:12000]
+        except Exception:
+            text=data.decode(errors="ignore")[:12000]
+        st.text_area("PDF text BIO read",text[:4000],height=180);return text
+    text=data.decode(errors="ignore")[:12000]
+    st.text_area("File text BIO read",text[:4000],height=180);return text
 def show_3d(pdb_url,title="Protein"):
     st.write(f"**🧬 3D Structure: {title}**")
     try:
@@ -234,7 +269,7 @@ def show_result(module,d):
             return
         if module=="Ensembl Gene":card(d.get("display_name","Gene"),[("ID",d.get("id")),("Description",d.get("description")),("Chromosome",d.get("seq_region_name")),("Start",d.get("start")),("End",d.get("end"))]);return
         if module=="Europe PMC Research":
-            for x in d.get("resultList",{}).get("result",[]):card(x.get("title","Paper"),[("Authors",x.get("authorString")),("Year",x.get("pubYear")),("DOI",x.get("doi")),("Abstract",(x.get("abstractText") or "")[:1200])])
+            for x in d.get("resultList",{}).get("result",[]):card(re.sub("<[^>]+>","",x.get("title","Paper")),[("Authors",x.get("authorString")),("Year",x.get("pubYear")),("DOI",x.get("doi")),("Abstract",re.sub("<[^>]+>","",(x.get("abstractText") or ""))[:1200])])
             return
         if module=="Crossref DOI":
             m=d.get("message",{})
@@ -260,13 +295,13 @@ def show_result(module,d):
 
 def papers_text(q):
     data=search_database("Europe PMC Research",q)
-    return "\n\n".join(f"### {p.get('title','Paper')}\n**Year:** {p.get('pubYear','')} | **DOI:** {p.get('doi','')}\n\n{(p.get('abstractText') or '')[:700]}" for p in data.get("resultList",{}).get("result",[])) or "No paper found."
+    return "\n\n".join(f"### {re.sub('<[^>]+>','',p.get('title','Paper'))}\n**Year:** {p.get('pubYear','')} | **DOI:** {p.get('doi','')}\n\n{re.sub('<[^>]+>','',(p.get('abstractText') or ''))[:700]}" for p in data.get("resultList",{}).get("result",[])) or "No paper found."
 def generate_project(topic):
     topic=topic.strip();title=topic.title().replace("Sonna","Senna").replace("Glycosidase","Glucosidase");papers=[]
     try:papers=get_json("https://www.ebi.ac.uk/europepmc/webservices/rest/search",{"query":topic,"format":"json","pageSize":10,"resultType":"core"}).get("resultList",{}).get("result",[])
     except Exception:papers=[]
-    refs=[f"{i}. {p.get('authorString','')} ({p.get('pubYear','')}). {p.get('title','')} DOI: {p.get('doi','')}" for i,p in enumerate(papers,1)]
-    lit="\n".join(f"- **{p.get('title','Paper')}** ({p.get('pubYear','')})\n  {(p.get('abstractText') or '')[:500]}" for p in papers) or "No literature found."
+    refs=[f"{i}. {p.get('authorString','')} ({p.get('pubYear','')}). {re.sub('<[^>]+>','',p.get('title',''))} DOI: {p.get('doi','')}" for i,p in enumerate(papers,1)]
+    lit="\n".join(f"- **{re.sub('<[^>]+>','',p.get('title','Paper'))}** ({p.get('pubYear','')})\n  {re.sub('<[^>]+>','',(p.get('abstractText') or ''))[:500]}" for p in papers) or "No literature found."
     return f"""# {title}
 ## Abstract
 This project investigates: {topic}.
@@ -297,7 +332,10 @@ Percentage inhibition = [(Control - Sample) / Control] x 100
 def ask_ai(prompt):
     history="\n".join(f"{m['role']}: {m['content'][:800]}" for m in st.session_state.chat[-8:])
     text=f"You are BIO, friendly Bio Intelligent Oracle by ATTAH MIRACLE. Motto: {MOTTO}. Reply in {st.session_state.language}. Be warm, clear and scientific.\n{history}\nUser: {prompt}"
-    r=requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{AI_MODEL}:generateContent",params={"key":AI_KEY},json={"contents":[{"parts":[{"text":text}]}]},timeout=60)
+    parts=[{"text":text}]
+    if st.session_state.uploaded_image:
+        mime,data=st.session_state.uploaded_image;parts.append({"inline_data":{"mime_type":mime,"data":data}})
+    r=requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{AI_MODEL}:generateContent",params={"key":AI_KEY},json={"contents":[{"parts":parts}]},timeout=60)
     r.raise_for_status();return r.json()["candidates"][0]["content"]["parts"][0]["text"]
 
 def bio_ai_vision(prompt):
@@ -412,10 +450,15 @@ def process_chat(prompt):
     p=prompt.strip();low=p.lower();st.session_state.chat_pdb="";st.session_state.chat_image=""
     seqs=re.findall(r"\b[ATGCU]{12,}\b",p.upper());nums=[float(x) for x in re.findall(r"\d+(?:\.\d+)?",p)];L=LANG[st.session_state.language]
     try:
+        if st.session_state.uploaded_text and any(x in low for x in ["summarize","summary","explain","analyze","analyse","read","this file","uploaded"]):
+            return ask_ai(p+"\n\nUploaded file content:\n"+st.session_state.uploaded_text[:8000]) if AI_KEY else "## Uploaded File Summary\n"+st.session_state.uploaded_text[:3000]
+        if st.session_state.uploaded_image and any(x in low for x in ["image","picture","snap","photo","explain","analyze","analyse","what is this"]):
+            return ask_ai(p) if AI_KEY else "Image uploaded ✅ BIO AI vision key needed to explain am."
         if low in ["hi","hello","hey","how far","sannu","bawo ni","ndewo","bonjour","marhaban","good morning","good afternoon"]:
             return f"{L['hello']} {st.session_state.name} 😊👑 {L['welcome']} *{MOTTO}.*\n\n{L['explore']}"
         if "motto" in low:return f"**{MOTTO}** 🧬👑"
         if low.startswith("teach me") or low.startswith("lesson"):return bio_ai_vision(p)
+        if "abstract" in low or "proposal" in low:return bio_ai_vision(p)
         if "language" in low:return f"Language: **{st.session_state.language}** 🌍"
         if "save" in low and any(x in low for x in ["this","result","project","answer"]):
             return "Saved ✅" if st.session_state.last_answer and save_record(st.session_state.last_prompt,"BIO AI Chat",st.session_state.last_answer,"BIO AI") else "Nothing to save."
@@ -496,7 +539,7 @@ def process_chat(prompt):
         return papers_text(p)
     except Exception as e:return f"Sorry 😊 BIO error: {e}"
 
-for k,v in {"user":None,"email":"","name":"","edition":"Professional","language":"Nigerian Pidgin","db_result":None,"db_query":"","db_module":"","blast_rid":"","project":"","project_topic":"","chat":[],"last_answer":"","last_prompt":"","chat_pdb":"","chat_image":"","pending_prompt":""}.items():
+for k,v in {"user":None,"email":"","name":"","edition":"Professional","language":"Nigerian Pidgin","db_result":None,"db_query":"","db_module":"","blast_rid":"","project":"","project_topic":"","chat":[],"last_answer":"","last_prompt":"","chat_pdb":"","chat_image":"","pending_prompt":"","uploaded_text":"","uploaded_image":None,"just_answered":False}.items():
     if k not in st.session_state:st.session_state[k]=v
 st.markdown(f"""<div class="bio-hero"><span class="bio-badge">🧬 BIO AI • {st.session_state.language}</span>
 <h2>BIO — Bio Intelligent Oracle</h2><p><i>{MOTTO}</i></p>
@@ -536,58 +579,62 @@ st.header(module);st.caption(f"{group} • {st.session_state.language} • {MOTT
 if module=="BIO AI Chat":
     st.markdown(f"""<div class="bio-hero"><span class="bio-badge">Friendly AI • {st.session_state.language}</span>
     <h2>{L['hello']} {st.session_state.name} 😊</h2><p>{L['welcome']}<br><i>{MOTTO}</i></p><p>{L['explore']}</p></div>""",unsafe_allow_html=True)
-    suggestions=["Generate my Senna project","Show alpha glucosidase 3D","Lipinski MW 302 logP 1.5 HBD 5 HBA 7","Teach me CRISPR","Disease research diabetes biomarkers","Statistics 2,4,6,8,10","Show my dashboard","Search AMR blaTEM"]
+    if st.session_state.last_answer:
+        st.markdown('<div class="latest"><span class="bio-badge">⚡ LATEST ANSWER</span></div>',unsafe_allow_html=True)
+        st.markdown(f"**You asked:** {st.session_state.last_prompt}")
+        st.markdown(st.session_state.last_answer)
+        if st.session_state.chat_image:st.image(st.session_state.chat_image,width=420)
+        if st.session_state.chat_pdb:show_3d(f"https://files.rcsb.org/download/{st.session_state.chat_pdb}.pdb",st.session_state.chat_pdb)
+        answer_tools(st.session_state.last_answer,st.session_state.last_prompt or "BIO Answer")
+        if st.session_state.just_answered:scroll_latest();st.session_state.just_answered=False
+    with st.expander("📸 Snap / Upload File to BIO",expanded=False):
+        uploaded=st.file_uploader("Upload image, PDF, TXT, CSV, FASTA",type=["png","jpg","jpeg","webp","pdf","txt","csv","fasta","fa","md"])
+        if uploaded:
+            st.session_state.uploaded_text=read_upload(uploaded)
+            st.success(f"Uploaded ✅ {uploaded.name}. Now ask BIO: summarize this file / explain this image")
+            if st.button("⚡ Analyze Uploaded File Now"):
+                st.session_state.pending_prompt="Summarize and explain this uploaded file";st.rerun()
+    suggestions=["Generate my Senna project","Show alpha glucosidase 3D","Lipinski MW 302 logP 1.5 HBD 5 HBA 7","Teach me CRISPR","Disease research diabetes biomarkers","Statistics 2,4,6,8,10","Write abstract for Senna occidentalis alpha glucosidase inhibition","Search AMR blaTEM"]
     cols=st.columns(2)
     for i,s in enumerate(suggestions):
         if cols[i%2].button(s,key=f"suggest{i}",use_container_width=True):st.session_state.pending_prompt=s;st.rerun()
     if not st.session_state.chat:st.session_state.chat=[{"role":"assistant","content":f"{L['hello']} {st.session_state.name} 😊👑 {L['welcome']} *{MOTTO}.*\n\n{L['explore']}"}]
-    for msg in st.session_state.chat:
-        with st.chat_message(msg["role"],avatar="🧬" if msg["role"]=="assistant" else "👑"):st.markdown(msg["content"])
-    if st.session_state.chat_image:st.image(st.session_state.chat_image,width=420)
-    if st.session_state.chat_pdb:show_3d(f"https://files.rcsb.org/download/{st.session_state.chat_pdb}.pdb",st.session_state.chat_pdb)
+    with st.expander("💬 Chat History",expanded=False):
+        for msg in st.session_state.chat:
+            with st.chat_message(msg["role"],avatar="🧬" if msg["role"]=="assistant" else "👑"):st.markdown(msg["content"])
+        if st.button("🗑️ Clear Chat"):st.session_state.chat=[];st.session_state.last_answer="";st.session_state.chat_pdb="";st.session_state.chat_image="";st.rerun()
     prompt=st.chat_input(L["ask"])
     if st.session_state.pending_prompt:prompt=st.session_state.pending_prompt;st.session_state.pending_prompt=""
     if prompt:
         real={"Generate my Senna project":"Generate my Senna occidentalis alpha glucosidase project","Show alpha glucosidase 3D":"Show alpha glucosidase 3D structure"}.get(prompt,prompt)
         st.session_state.chat.append({"role":"user","content":prompt})
-        with st.chat_message("user",avatar="👑"):st.markdown(prompt)
-        with st.chat_message("assistant",avatar="🧬"):
-            with st.spinner(L["thinking"]+" 💭"):answer=process_chat(real)
-            st.markdown(answer)
-            if st.session_state.chat_image:st.image(st.session_state.chat_image,width=420)
-            if st.session_state.chat_pdb:show_3d(f"https://files.rcsb.org/download/{st.session_state.chat_pdb}.pdb",st.session_state.chat_pdb)
-        st.session_state.chat.append({"role":"assistant","content":answer});st.session_state.last_answer=answer;st.session_state.last_prompt=prompt
-    if st.session_state.last_answer:
-        speak(st.session_state.last_answer);c1,c2,c3,c4,c5=st.columns(5)
-        if c1.button("💾 Save"):save_record(st.session_state.last_prompt,"BIO AI Chat",st.session_state.last_answer,"BIO AI")
-        c2.download_button("⬇️ Download",st.session_state.last_answer,"bio_answer.md","text/markdown")
-        if c3.button("👍"):st.success("Thanks 😊")
-        if c4.button("👎"):st.info("BIO go improve 😊")
-        if c5.button("🗑️ Clear"):st.session_state.chat=[];st.session_state.last_answer="";st.session_state.chat_pdb="";st.session_state.chat_image="";st.rerun()
+        with st.spinner(L["thinking"]+" 💭"):answer=process_chat(real)
+        st.session_state.chat.append({"role":"assistant","content":answer})
+        st.session_state.last_answer=answer;st.session_state.last_prompt=prompt;st.session_state.just_answered=True;st.rerun()
 
 elif module=="BIO AI Assistant":
     topic=st.text_area("Project topic","Inhibition of alpha glucosidase enzyme using Senna occidentalis extract")
+    uploaded=st.file_uploader("📸 Snap / Upload supporting file",type=["png","jpg","jpeg","webp","pdf","txt","csv","fasta","fa","md"])
+    if uploaded:st.session_state.uploaded_text=read_upload(uploaded)
     if st.button("🤖 Generate Everything"):
         with st.spinner(L["thinking"]):st.session_state.project=generate_project(topic);st.session_state.project_topic=topic
     if st.session_state.project:
-        st.markdown(st.session_state.project);speak(st.session_state.project)
-        st.download_button("⬇️ Download Project",st.session_state.project,"bio_project.md","text/markdown")
-        if st.button("💾 Save Project"):save_record(st.session_state.project_topic,module,st.session_state.project,"BIO AI")
+        st.markdown('<div class="latest"><span class="bio-badge">⚡ LATEST PROJECT</span></div>',unsafe_allow_html=True)
+        st.markdown(st.session_state.project);answer_tools(st.session_state.project,st.session_state.project_topic)
 
 elif module=="FASTA Analyzer":
     uploaded=st.file_uploader("Upload FASTA",type=["fasta","fa","txt"]);text=uploaded.read().decode(errors="ignore") if uploaded else st.text_area("Paste FASTA",">Seq1\nATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG")
     for name,seq in parse_fasta(text):card(name,[("Length",len(seq)),("GC %",f"{(seq.count('G')+seq.count('C'))/max(len(seq),1)*100:.2f}"),("Protein",translate(seq))]);st.code(seq[:2000])
-    if st.button("Save FASTA"):save_record("FASTA Analysis",module,text[:8000])
+    answer_tools(text,"FASTA Analysis")
 elif module=="ORF Finder":
     seq=clean(st.text_area("DNA sequence","ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAGTAA"));min_len=st.number_input("Minimum ORF bp",9,3000,30);orfs=find_orfs(seq,int(min_len));st.metric("ORFs",len(orfs))
     for o in orfs[:20]:card(f"ORF {o[2]}-{o[3]}",[("Strand",o[0]),("Frame",o[1]),("Protein",o[5])]);st.code(o[4])
-    if st.button("Save ORF"):save_record("ORF Finder",module,str(orfs[:10]))
+    answer_tools(str(orfs[:10]),"ORF Finder")
 elif module=="Phylogenetic Tree Builder":
     text=st.text_area("Paste FASTA",">Human\nATGGCCATTGTAATGGGC\n>Mouse\nATGGCCATTGTAATGGAC\n>Fish\nATGGCCATTGTAATAGGC");items=[(n.split()[0],s) for n,s in parse_fasta(text) if s]
     if len(items)>=2:
         for a,sa in items:st.write(a,{b:f"{sum(x==y for x,y in zip(sa,sb))/max(min(len(sa),len(sb)),1)*100:.1f}%" for b,sb in items})
-        tree=phylo_tree(items);st.code(tree)
-        if st.button("Save Tree"):save_record("Phylogenetic Tree",module,tree)
+        tree=phylo_tree(items);st.code(tree);answer_tools(tree,"Phylogenetic Tree")
 elif module=="IC50 Calculator":
     control=st.number_input("Control absorbance",0.001,5.0,1.0);conc_text=st.text_input("Concentrations","0.1,0.2,0.4,0.8,1.0");abs_text=st.text_input("Absorbance","0.85,0.70,0.52,0.35,0.25")
     try:
@@ -595,7 +642,7 @@ elif module=="IC50 Calculator":
         for c,a,i in zip(concs,abss,inhibs):st.write(f"{c} mg/mL: {i:.2f}%")
         st.line_chart({"Inhibition":inhibs});ic50=ic50_calc(concs,inhibs)
         if ic50:st.metric("IC50 mg/mL",f"{ic50:.4f}")
-        if st.button("Save IC50"):save_record("IC50",module,f"{concs} {inhibs} {ic50}")
+        answer_tools(f"Concentrations {concs}\nInhibition {inhibs}\nIC50 {ic50}","IC50 Calculator")
     except Exception as e:st.error(str(e))
 elif module=="BLAST Search":
     program=st.selectbox("Program",["blastn","blastp"]);seq=st.text_area("Sequence","ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG")
@@ -605,18 +652,19 @@ elif module=="BLAST Search":
         else:st.error("BLAST failed")
     rid=st.text_input("RID",st.session_state.blast_rid)
     if st.button("Check") and rid:
-        txt=get_text("https://blast.ncbi.nlm.nih.gov/Blast.cgi",{"CMD":"Get","RID":rid,"FORMAT_TYPE":"Text"});st.code("Still running" if "Status=WAITING" in txt else txt[:12000])
+        txt=get_text("https://blast.ncbi.nlm.nih.gov/Blast.cgi",{"CMD":"Get","RID":rid,"FORMAT_TYPE":"Text"});st.code("Still running" if "Status=WAITING" in txt else txt[:12000]);answer_tools(txt[:12000],"BLAST Result")
 elif group=="Databases & Research":
     examples={"Global Search":"insulin","NCBI Gene":"TP53","NCBI Nucleotide":"BRCA1 human","NCBI Taxonomy":"Escherichia coli","PubMed Research":"CRISPR cancer","UniProt Protein":"insulin human","RCSB PDB Structure":"1CRN","AlphaFold Structure":"P01308","PubChem Compound":"aspirin","ChEMBL Drug":"aspirin","Ensembl Gene":"BRCA2","Europe PMC Research":"malaria vaccine","Crossref DOI":"10.1038/nature12373","OpenAlex Research":"gene editing","Reactome Pathway":"apoptosis","KEGG Pathway":"cancer","AMR Resistance Search":"blaTEM","Clinical Trials":"malaria vaccine"}
     q=st.text_input("Search database",examples.get(module,""))
     if st.button("🔎 Retrieve Data"):
         try:
-            with st.spinner("Retrieving..."):st.session_state.db_result=search_database(module,q);st.session_state.db_query=q;st.session_state.db_module=module
+            with st.spinner("Retrieving..."):st.session_state.db_result=search_database(module,q);st.session_state.db_query=q;st.session_state.db_module=module;st.session_state.just_answered=True
         except Exception as e:st.error(str(e));st.session_state.db_result=None
     if st.session_state.db_result is not None and st.session_state.db_module==module:
+        st.markdown('<div class="latest"><span class="bio-badge">⚡ LATEST RESULT</span></div>',unsafe_allow_html=True)
         show_result(module,st.session_state.db_result)
-        with st.expander("Raw Data"):st.json(st.session_state.db_result)
-        if st.button("💾 Save Result"):save_record(f"{module}: {st.session_state.db_query}",module,json.dumps(st.session_state.db_result)[:8000],module)
+        answer_tools(json.dumps(st.session_state.db_result,indent=2)[:12000],f"{module}: {st.session_state.db_query}")
+        if st.session_state.just_answered:scroll_latest();st.session_state.just_answered=False
 elif module in ["Dashboard","Admin Dashboard"]:
     rows=records();c1,c2,c3,c4=st.columns(4);c1.metric("Records",len(rows));c2.metric("Modules",TOTAL);c3.metric("Groups",len(GROUPS));c4.metric("Languages",len(LANG));st.caption("🟢 BIO AI Online")
     cats={}
@@ -627,7 +675,7 @@ elif module=="Reports and Export":
     rows=records();st.metric("Records",len(rows))
     if rows:
         out=io.StringIO();w=csv.DictWriter(out,fieldnames=rows[0].keys());w.writeheader();w.writerows(rows)
-        st.download_button("⬇️ CSV",out.getvalue(),"bio_records.csv","text/csv");st.download_button("⬇️ Report",f"BIO\n{MOTTO}\n\n"+"\n\n".join(str(r) for r in rows),"bio_report.txt","text/plain")
+        st.download_button("⬇️ CSV",out.getvalue(),"bio_records.csv","text/csv");answer_tools("\n\n".join(str(r) for r in rows),"BIO Report")
 elif module=="My Profile":
     name=st.text_input("Full name",st.session_state.name);st.text_input("Email",st.session_state.email,disabled=True)
     ed=st.selectbox("Edition",["Public","Professional","Institution"],index=["Public","Professional","Institution"].index(st.session_state.edition))
@@ -637,7 +685,8 @@ elif module=="My Records Search & Edit":
     q=st.text_input("Search records")
     for r in [x for x in records() if q.lower() in str(x).lower()]:
         with st.expander(f"{r.get('name')} | {r.get('category')}"):
-            n=st.text_input("Name",r.get("name",""),key=f"n{r['id']}");d=st.text_area("Details",r.get("details",""),key=f"d{r['id']}");e=st.text_area("Evidence",r.get("evidence",""),key=f"e{r['id']}");c1,c2=st.columns(2)
+            n=st.text_input("Name",r.get("name",""),key=f"n{r['id']}");d=st.text_area("Details",r.get("details",""),key=f"d{r['id']}");e=st.text_area("Evidence",r.get("evidence",""),key=f"e{r['id']}")
+            answer_tools(d,n);c1,c2=st.columns(2)
             if c1.button("Update",key=f"u{r['id']}"):
                 x=api("PATCH",f"/rest/v1/records?id=eq.{r['id']}",{"name":n,"details":d,"evidence":e});_=st.success("Updated") if x.ok else st.error(x.text)
             if c2.button("Delete",key=f"x{r['id']}"):
@@ -645,30 +694,31 @@ elif module=="My Records Search & Edit":
 elif module=="Sequence Alignment Tool":
     a=clean(st.text_area("Sequence 1","ATGGCCATTGTAATGGGC"));b=clean(st.text_area("Sequence 2","ATGGCCATTGTAATGGAC"))
     if a and b:
-        aa,bb,ident,score=align(a[:500],b[:500]);st.metric("Identity %",f"{ident:.2f}");st.code(aa+"\n"+bb)
-    if st.button("Save Alignment"):save_record(module,module,f"{a}\n{b}")
+        aa,bb,ident,score=align(a[:500],b[:500]);st.metric("Identity %",f"{ident:.2f}");st.code(aa+"\n"+bb);answer_tools(f"Identity {ident:.2f}%\n{aa}\n{bb}","Sequence Alignment")
 elif group in ["DNA & Genetics","CRISPR & Gene Editing"]:
-    seq=clean(st.text_area("DNA sequence","ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG"))
+    uploaded=st.file_uploader("📸 Upload DNA file",type=["txt","fasta","fa","csv"])
+    seq=clean(read_upload(uploaded) if uploaded else st.text_area("DNA sequence","ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG"))
     if seq:
         c1,c2,c3=st.columns(3);c1.metric("Length",len(seq));c2.metric("GC %",f"{(seq.count('G')+seq.count('C'))/len(seq)*100:.2f}");c3.metric("Protein Length",len(translate(seq)))
         st.bar_chart({b:seq.count(b) for b in "ATGC"});st.code("RNA: "+seq.replace("T","U"));st.code("Protein: "+translate(seq))
         st.write("PAM:",[m.start()+1 for m in re.finditer(r"(?=[ATGC]GG)",seq)]);st.write("Guides:",[seq[i:i+20] for i in range(max(0,len(seq)-22)) if seq[i+21:i+23]=="GG"][:10])
-    notes=st.text_area("Notes")
-    if st.button("Save Analysis"):save_record(module,module,f"{seq}\n{notes}")
+        answer_tools(f"DNA {seq}\nRNA {seq.replace('T','U')}\nProtein {translate(seq)}",module)
 elif group=="Protein & Structure":
     seq=clean(st.text_area("Protein sequence","MKTAYIAKQRQISFVKSHFSRQDILDLWIYHTQGYFP"))
-    if seq:st.metric("Length",len(seq));st.metric("MW Da",f"{sum(AA_MW.get(a,110) for a in seq)-(len(seq)-1)*18.015:.2f}");st.bar_chart({a:seq.count(a) for a in sorted(set(seq))})
-    if st.button("Save Analysis"):save_record(module,module,seq)
+    if seq:st.metric("Length",len(seq));st.metric("MW Da",f"{sum(AA_MW.get(a,110) for a in seq)-(len(seq)-1)*18.015:.2f}");st.bar_chart({a:seq.count(a) for a in sorted(set(seq))});answer_tools(seq,module)
 elif module=="BMI and Wellness Calculator":
-    w=st.number_input("Weight kg",1.0,300.0,70.0);h=st.number_input("Height m",0.5,2.5,1.7);st.metric("BMI",f"{w/(h*h):.2f}")
+    w=st.number_input("Weight kg",1.0,300.0,70.0);h=st.number_input("Height m",0.5,2.5,1.7);st.metric("BMI",f"{w/(h*h):.2f}");answer_tools(f"BMI {w/(h*h):.2f}","BMI")
 elif module=="Dosage Calculator":
-    dose=st.number_input("Dose mg/kg",0.0,1000.0,10.0);w=st.number_input("Weight kg",1.0,300.0,70.0);st.metric("Total mg",dose*w)
+    dose=st.number_input("Dose mg/kg",0.0,1000.0,10.0);w=st.number_input("Weight kg",1.0,300.0,70.0);st.metric("Total mg",dose*w);answer_tools(f"Total dose {dose*w} mg","Dosage")
 elif module=="Microbial Growth Calculator":
-    n0=st.number_input("Starting cells",1.0,1e12,1000.0);t=st.number_input("Hours",0.0,100.0,5.0);g=st.number_input("Generation time",0.1,10.0,0.5);st.metric("Cells",f"{n0*(2**(t/g)):,.0f}")
+    n0=st.number_input("Starting cells",1.0,1e12,1000.0);t=st.number_input("Hours",0.0,100.0,5.0);g=st.number_input("Generation time",0.1,10.0,0.5);st.metric("Cells",f"{n0*(2**(t/g)):,.0f}");answer_tools(f"Cells {n0*(2**(t/g)):,.0f}","Microbial Growth")
 elif module=="Biology Quiz":
     ans=st.radio("ATP organelle?",["Nucleus","Ribosome","Mitochondrion","Golgi"])
     if st.button("Check"):_=st.success("Correct ✅") if ans=="Mitochondrion" else st.error("Mitochondrion")
 else:
     st.info(f"{module} workspace • {MOTTO}")
-    title=st.text_input("Title");details=st.text_area("Details");evidence=st.text_area("Evidence")
+    uploaded=st.file_uploader("📸 Snap / Upload file",type=["png","jpg","jpeg","webp","pdf","txt","csv","fasta","fa","md"])
+    if uploaded:st.session_state.uploaded_text=read_upload(uploaded)
+    title=st.text_input("Title");details=st.text_area("Details",st.session_state.uploaded_text[:4000] if st.session_state.uploaded_text else "");evidence=st.text_area("Evidence")
+    if details:answer_tools(details,title or module)
     if st.button("Save Record"):save_record(title or module,module,details,evidence)
