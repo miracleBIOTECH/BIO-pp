@@ -60,8 +60,8 @@ div[data-testid="stFileUploader"] *{color:#fff!important}
 .bio-badge{display:inline-block;background:#00c853;color:#fff!important;padding:6px 14px;border-radius:999px;font-weight:800;font-size:13px}
 code{color:#bbf7d0!important;background:#052e16!important}pre{background:#04140c!important;border:1px solid #14532d;border-radius:16px}
 </style>""",unsafe_allow_html=True)
-URL=st.secrets.get("SUPABASE_URL","").rstrip("/");KEY=st.secrets.get("SUPABASE_KEY","")
-AI_KEY=st.secrets.get("GEMINI_API_KEY","");AI_MODEL=st.secrets.get("GEMINI_MODEL","gemini-2.5-flash")
+URL=st.secrets.get("SUPABASE_URL","").strip().rstrip("/");KEY=st.secrets.get("SUPABASE_KEY","").strip()
+AI_KEY=st.secrets.get("GEMINI_API_KEY","").strip().strip('"').strip("'");AI_MODEL=st.secrets.get("GEMINI_MODEL","gemini-2.5-flash").strip()
 H={"apikey":KEY,"Authorization":f"Bearer {KEY}","Content-Type":"application/json","Prefer":"return=representation"}
 GROUPS={
 "BIO AI":["BIO AI Chat","BIO AI Assistant","Document Studio","Presentation Studio","Spreadsheet Studio"],
@@ -360,7 +360,26 @@ Percentage inhibition = [(Control - Sample) / Control] x 100
 ## References
 {chr(10).join(refs)}
 """
+def local_document(prompt):
+    topic=strip_words(prompt,["write","generate","make","create","assignment","document","report","letter","presentation","slides","quiz","with","answers","on","for"]) or prompt
+    return f"""# {topic.title()}
+## Introduction
+This document discusses {topic}. It explains the background, importance, major concepts and practical applications.
+## Main Discussion
+- Definition and background of {topic}
+- Key principles and mechanisms
+- Importance in biology, health and research
+- Current applications and examples
+- Challenges and future directions
+## Literature Evidence
+{papers_text(topic)}
+## Conclusion
+{topic.title()} remains important for scientific understanding and future research. More evidence-based studies will improve its application.
+## References
+Search Europe PMC and PubMed for peer-reviewed references on {topic}.
+"""
 def gemini(parts):
+    if not AI_KEY:raise Exception("GEMINI_API_KEY missing")
     last=""
     for model in [AI_MODEL,"gemini-2.5-flash","gemini-2.0-flash","gemini-1.5-flash"]:
         r=requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",headers={"x-goog-api-key":AI_KEY,"Content-Type":"application/json"},json={"contents":[{"parts":parts}]},timeout=60)
@@ -374,6 +393,9 @@ def ask_ai(prompt):
     if st.session_state.uploaded_image:
         mime,data=st.session_state.uploaded_image;parts.append({"inline_data":{"mime_type":mime,"data":data}})
     return gemini(parts)
+def ask_ai_safe(prompt,fallback=None):
+    try:return ask_ai(prompt)
+    except Exception:return fallback() if fallback else local_document(prompt)
 def transcribe_audio(audio_file):
     audio_b64=base64.b64encode(audio_file.getvalue()).decode();mime=(audio_file.type or "audio/wav").lower()
     if "wav" in mime:mime="audio/wav"
@@ -466,13 +488,13 @@ def process_chat(prompt):
     p=prompt.strip();low=p.lower();st.session_state.chat_pdb="";st.session_state.chat_image=""
     seqs=re.findall(r"\b[ATGCU]{12,}\b",p.upper());nums=[float(x) for x in re.findall(r"\d+(?:\.\d+)?",p)];L=LANG[st.session_state.language]
     try:
-        if st.session_state.uploaded_text and any(x in low for x in ["summarize","summary","explain","analyze","analyse","read","this file","uploaded"]):return ask_ai(p+"\n\nUploaded file content:\n"+st.session_state.uploaded_text[:8000]) if AI_KEY else "## Uploaded File Summary\n"+st.session_state.uploaded_text[:3000]
-        if st.session_state.uploaded_image and any(x in low for x in ["image","picture","snap","photo","explain","analyze","analyse","what is this","summarize"]):return ask_ai(p) if AI_KEY else "Image uploaded ✅ BIO AI vision key needed to explain am."
+        if st.session_state.uploaded_text and any(x in low for x in ["summarize","summary","explain","analyze","analyse","read","this file","uploaded"]):return ask_ai_safe(p+"\n\nUploaded file content:\n"+st.session_state.uploaded_text[:8000],lambda:"## Uploaded File Summary\n"+st.session_state.uploaded_text[:3000])
+        if st.session_state.uploaded_image and any(x in low for x in ["image","picture","snap","photo","explain","analyze","analyse","what is this","summarize"]):return ask_ai_safe(p,lambda:"Image uploaded ✅ BIO AI vision key needed to explain am.")
         if low in ["hi","hello","hey","how far","sannu","bawo ni","ndewo","bonjour","marhaban","good morning","good afternoon"]:return f"{L['hello']} {st.session_state.name} 😊👑 {L['welcome']} *{MOTTO}.*\n\n{L['explore']}"
         if "motto" in low:return f"**{MOTTO}** 🧬👑"
         if low.startswith("teach me") or low.startswith("lesson"):return bio_ai_vision(p)
         if "abstract" in low or "proposal" in low:return bio_ai_vision(p)
-        if any(x in low for x in ["generate document","make document","write assignment","write report","write letter","make cv","write cv","create presentation","make slides","presentation on","quiz with answers","business plan","lesson note","translate","write code","python code","table of","summarize this"]):return ask_ai(p) if AI_KEY else generate_project(p)
+        if any(x in low for x in ["generate document","make document","write assignment","write report","write letter","make cv","write cv","create presentation","make slides","presentation on","quiz with answers","business plan","lesson note","translate","write code","python code","table of","summarize this"]):return ask_ai_safe(p,lambda:local_document(p))
         if "language" in low:return f"Language: **{st.session_state.language}** 🌍"
         if "save" in low and any(x in low for x in ["this","result","project","answer"]):return "Saved ✅" if st.session_state.last_answer and save_record(st.session_state.last_prompt,"BIO AI Chat",st.session_state.last_answer,"BIO AI") else "Nothing to save."
         if any(x in low for x in ["my records","search records"]):
@@ -535,8 +557,7 @@ def process_chat(prompt):
         if vision:return vision
         ans=bio_ai_all(p)
         if ans:return ans
-        if AI_KEY:return ask_ai(p)
-        return papers_text(p)
+        return ask_ai_safe(p,lambda:papers_text(p))
     except Exception as e:return f"Sorry 😊 BIO error: {e}"
 for k,v in {"user":None,"email":"","name":"","edition":"Professional","language":"Nigerian Pidgin","db_result":None,"db_query":"","db_module":"","blast_rid":"","project":"","project_topic":"","chat":[],"last_answer":"","last_prompt":"","chat_pdb":"","chat_image":"","pending_prompt":"","uploaded_text":"","uploaded_image":None}.items():
     if k not in st.session_state:st.session_state[k]=v
@@ -565,7 +586,7 @@ if not st.session_state.user:
     st.stop()
 st.sidebar.markdown(f"## 🧬 BIO\n*{MOTTO}*")
 st.session_state.language=st.sidebar.selectbox("🌍 Language",list(LANG.keys()),index=list(LANG.keys()).index(st.session_state.language));L=LANG[st.session_state.language]
-st.sidebar.success(f"👑 {st.session_state.name}\n\n{st.session_state.email}");st.sidebar.caption("🟢 BIO AI Online")
+st.sidebar.success(f"👑 {st.session_state.name}\n\n{st.session_state.email}");st.sidebar.caption("🟢 BIO AI Online" if AI_KEY else "🟡 BIO Local Mode")
 if st.sidebar.button("🆕 New Chat"):st.session_state.chat=[];st.session_state.last_answer="";st.session_state.last_prompt="";st.session_state.chat_pdb="";st.session_state.chat_image="";st.rerun()
 group=st.sidebar.selectbox("BIO Groups",list(GROUPS.keys()));module=st.sidebar.selectbox("BIO Modules",GROUPS[group])
 if st.sidebar.button("Logout"):st.session_state.user=None;st.rerun()
@@ -624,7 +645,7 @@ elif module in ["Document Studio","Presentation Studio","Spreadsheet Studio"]:
     details=st.text_area("Extra details",st.session_state.uploaded_text[:4000] if st.session_state.uploaded_text else "")
     if st.button("✨ Generate Document"):
         prompt=f"Write a complete {doc_type} on {topic}. Details: {details}. Use headings, clear paragraphs, bullet points where needed."
-        with st.spinner(L["thinking"]):st.session_state.project=ask_ai(prompt) if AI_KEY else generate_project(topic);st.session_state.project_topic=f"{doc_type}: {topic}"
+        with st.spinner(L["thinking"]):st.session_state.project=ask_ai_safe(prompt,lambda:local_document(prompt));st.session_state.project_topic=f"{doc_type}: {topic}"
     if st.session_state.project:st.markdown(st.session_state.project);answer_tools(st.session_state.project,st.session_state.project_topic);scroll_bottom()
 elif module=="BIO AI Assistant":
     topic=st.text_area("Project topic","Inhibition of alpha glucosidase enzyme using Senna occidentalis extract")
@@ -673,7 +694,7 @@ elif group=="Databases & Research":
         except Exception as e:st.error(str(e));st.session_state.db_result=None
     if st.session_state.db_result is not None and st.session_state.db_module==module:show_result(module,st.session_state.db_result);answer_tools(json.dumps(st.session_state.db_result,indent=2)[:12000],f"{module}: {st.session_state.db_query}");scroll_bottom()
 elif module in ["Dashboard","Admin Dashboard"]:
-    rows=records();c1,c2,c3,c4=st.columns(4);c1.metric("Records",len(rows));c2.metric("Modules",TOTAL);c3.metric("Groups",len(GROUPS));c4.metric("Languages",len(LANG));st.caption("🟢 BIO AI Online")
+    rows=records();c1,c2,c3,c4=st.columns(4);c1.metric("Records",len(rows));c2.metric("Modules",TOTAL);c3.metric("Groups",len(GROUPS));c4.metric("Languages",len(LANG));st.caption("🟢 BIO AI Online" if AI_KEY else "🟡 BIO Local Mode")
     cats={}
     for r in rows:cats[r.get("category","Other")]=cats.get(r.get("category","Other"),0)+1
     if cats:st.bar_chart(cats)
