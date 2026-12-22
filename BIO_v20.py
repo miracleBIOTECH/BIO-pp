@@ -1,16 +1,14 @@
-import streamlit as st,requests,re
+import streamlit as st,requests,re,math,json
 st.set_page_config(page_title="BIO - Bio Intelligent Oracle",layout="wide")
 try:st.set_option("runner.magicEnabled",False)
 except Exception:pass
 
-URL=str(st.secrets.get("SUPABASE_URL","")).strip().strip('"').strip("'").rstrip("/")
-KEY=str(st.secrets.get("SUPABASE_KEY","")).strip().strip('"').strip("'")
-if URL and not URL.startswith("http"):URL="https://"+URL
-if not URL or not KEY:
-    st.error("Supabase secret missing. Add SUPABASE_URL and SUPABASE_KEY for Streamlit Secrets.");st.stop()
+URL=st.secrets.get("SUPABASE_URL","").rstrip("/")
+KEY=st.secrets.get("SUPABASE_KEY","")
 H={"apikey":KEY,"Authorization":f"Bearer {KEY}","Content-Type":"application/json","Prefer":"return=representation"}
 
 GROUPS={
+"Databases & Research":["NCBI Gene","NCBI Nucleotide","PubMed Research","UniProt Protein","RCSB PDB Structure","AlphaFold Structure","PubChem Compound","ChEMBL Drug","Ensembl Gene","Europe PMC Research","Crossref DOI","OpenAlex Research"],
 "DNA & Genetics":["DNA Sequence Analyzer","RNA Transcription Tool","Protein Translation Tool","GC Content Calculator","DNA Complement Finder","Mutation Detector","Codon Usage Analyzer","Sequence Alignment Tool","Primer Design Assistant"],
 "Protein & Structure":["Protein Sequence Analyzer","Amino Acid Composition","Molecular Weight Calculator","Isoelectric Point Calculator","Protein Stability Checker","Motif Finder","Protein Structure Assistant"],
 "CRISPR & Gene Editing":["CRISPR Guide RNA Designer","PAM Site Finder","Off Target Checker","Gene Knockout Assistant","Gene Knock In Assistant","CRISPR Experiment Records"],
@@ -27,17 +25,54 @@ def translate(dna):return "".join(CODON.get(dna[i:i+3],"X") for i in range(0,len
 def api(method,path,data=None,params=None):
     return requests.request(method,f"{URL}{path}",headers=H,json=data,params=params,timeout=20)
 def save_record(title,category,details,evidence=""):
-    r=api("POST","/rest/v1/records",{"user_email":st.session_state.email,"name":title,"category":category,"details":details,"evidence":evidence})
+    data={"user_email":st.session_state.email,"name":title,"category":category,"details":details,"evidence":evidence}
+    r=api("POST","/rest/v1/records",data)
     _=st.success("Saved ✅") if r.ok else st.error(r.text)
 def records():
     r=api("GET","/rest/v1/records",params={"user_email":f"eq.{st.session_state.email}","select":"*","order":"id.desc"})
     return r.json() if r.ok else []
+def get_json(url,params=None):
+    r=requests.get(url,params=params,headers={"Accept":"application/json","User-Agent":"BIO-App"},timeout=30)
+    r.raise_for_status();return r.json()
+def ncbi(db,q):
+    ids=get_json("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi",{"db":db,"term":q,"retmode":"json","retmax":5})["esearchresult"]["idlist"]
+    if not ids:return {"message":"No result found"}
+    return get_json("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi",{"db":db,"id":",".join(ids),"retmode":"json"})
+def search_database(module,q):
+    q=q.strip()
+    if module=="NCBI Gene":return ncbi("gene",q)
+    if module=="NCBI Nucleotide":return ncbi("nucleotide",q)
+    if module=="PubMed Research":return ncbi("pubmed",q)
+    if module=="UniProt Protein":
+        return get_json("https://rest.uniprot.org/uniprotkb/search",{"query":q,"format":"json","size":5,"fields":"accession,id,protein_name,gene_names,organism_name,length,sequence"})
+    if module=="RCSB PDB Structure":
+        return get_json(f"https://data.rcsb.org/rest/v1/core/entry/{q.upper()}")
+    if module=="AlphaFold Structure":
+        return get_json(f"https://alphafold.ebi.ac.uk/api/prediction/{q.upper()}")
+    if module=="PubChem Compound":
+        return get_json(f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{requests.utils.quote(q)}/property/Title,MolecularFormula,MolecularWeight,CanonicalSMILES,IUPACName/JSON")
+    if module=="ChEMBL Drug":
+        return get_json("https://www.ebi.ac.uk/chembl/api/data/molecule/search.json",{"q":q,"limit":5})
+    if module=="Ensembl Gene":
+        return get_json(f"https://rest.ensembl.org/lookup/symbol/homo_sapiens/{requests.utils.quote(q)}",{"content-type":"application/json","expand":1})
+    if module=="Europe PMC Research":
+        return get_json("https://www.ebi.ac.uk/europepmc/webservices/rest/search",{"query":q,"format":"json","pageSize":5,"resultType":"core"})
+    if module=="Crossref DOI":
+        if q.startswith("10."):return get_json(f"https://api.crossref.org/works/{requests.utils.quote(q,safe='')}")
+        return get_json("https://api.crossref.org/works",{"query":q,"rows":5})
+    if module=="OpenAlex Research":
+        return get_json("https://api.openalex.org/works",{"search":q,"per-page":5})
+    return {"message":"Database not found"}
 
-for k,v in {"user":None,"email":"","name":"","edition":"Professional"}.items():
+for k,v in {"user":None,"email":"","name":"","edition":"Professional","db_result":None,"db_query":""}.items():
     if k not in st.session_state:st.session_state[k]=v
 
+TOTAL=sum(len(v) for v in GROUPS.values())
 st.title("🧬 BIO - Bio Intelligent Oracle")
-st.caption("51 Modules | 7 Groups | Built by ATTAH MIRACLE 👑")
+st.caption(f"{TOTAL} Modules | {len(GROUPS)} Groups | Built by ATTAH MIRACLE 👑")
+
+if not URL or not KEY:
+    st.error("Supabase secret missing. Add SUPABASE_URL and SUPABASE_KEY in Streamlit Secrets.");st.stop()
 
 if not st.session_state.user:
     tab1,tab2,tab3=st.tabs(["Login","Sign Up","Forgot Password"])
@@ -46,11 +81,13 @@ if not st.session_state.user:
         pw=st.text_input("Password",type="password",key="lp")
         ed=st.selectbox("Edition",["Public","Professional","Institution"],key="led")
         if st.button("Login"):
-            r=requests.post(f"{URL}/auth/v1/token?grant_type=password",headers=H,json={"email":email,"password":pw},timeout=20)
-            if r.ok:
-                st.session_state.user=r.json();st.session_state.email=email
-                st.session_state.name=name;st.session_state.edition=ed;st.rerun()
-            else:st.error("Login failed. Check email and password.")
+            try:
+                r=requests.post(f"{URL}/auth/v1/token?grant_type=password",headers=H,json={"email":email,"password":pw},timeout=20)
+                if r.ok:
+                    st.session_state.user=r.json();st.session_state.email=email
+                    st.session_state.name=name;st.session_state.edition=ed;st.rerun()
+                else:st.error("Login failed. Check email and password.")
+            except Exception as e:st.error(f"Connection error: {e}")
     with tab2:
         name=st.text_input("Full name",key="sn");email=st.text_input("Email",key="se")
         pw=st.text_input("Password",type="password",key="sp")
@@ -68,12 +105,31 @@ if not st.session_state.user:
 st.sidebar.success(f"👑 {st.session_state.name}\n\n{st.session_state.email}")
 group=st.sidebar.selectbox("BIO Groups",list(GROUPS.keys()))
 module=st.sidebar.selectbox("BIO Modules",GROUPS[group])
-if st.sidebar.button("Logout"):st.session_state.user=None;st.rerun()
+if st.sidebar.button("Logout"):
+    st.session_state.user=None;st.rerun()
+
 st.header(module);st.caption(group)
 
-if module=="Dashboard":
+if group=="Databases & Research":
+    examples={"NCBI Gene":"TP53","NCBI Nucleotide":"BRCA1 human","PubMed Research":"CRISPR cancer","UniProt Protein":"insulin human","RCSB PDB Structure":"1CRN","AlphaFold Structure":"P01308","PubChem Compound":"aspirin","ChEMBL Drug":"aspirin","Ensembl Gene":"BRCA2","Europe PMC Research":"malaria vaccine","Crossref DOI":"10.1038/nature12373","OpenAlex Research":"gene editing"}
+    st.info(f"Example search: {examples.get(module,'')}")
+    q=st.text_input("Search database",examples.get(module,""))
+    if st.button("🔎 Retrieve Data"):
+        try:
+            with st.spinner("Retrieving data..."):
+                st.session_state.db_result=search_database(module,q)
+                st.session_state.db_query=q
+        except Exception as e:
+            st.session_state.db_result=None;st.error(f"Retrieval failed: {e}")
+    if st.session_state.db_result is not None:
+        st.success("Data retrieved ✅")
+        st.json(st.session_state.db_result)
+        if st.button("💾 Save Result to My Records"):
+            save_record(f"{module}: {st.session_state.db_query}",module,json.dumps(st.session_state.db_result,indent=2)[:8000],module)
+
+elif module=="Dashboard":
     rows=records();c1,c2,c3=st.columns(3)
-    c1.metric("My Records",len(rows));c2.metric("BIO Modules",51);c3.metric("BIO Groups",7)
+    c1.metric("My Records",len(rows));c2.metric("BIO Modules",TOTAL);c3.metric("BIO Groups",len(GROUPS))
     st.dataframe(rows,use_container_width=True) if rows else st.info("No records yet.")
 
 elif module=="My Profile":
@@ -109,7 +165,8 @@ elif group in ["DNA & Genetics","CRISPR & Gene Editing"]:
         gc=(seq.count("G")+seq.count("C"))/len(seq)*100
         comp=seq.translate(str.maketrans("ATGC","TACG"))
         c1,c2,c3=st.columns(3);c1.metric("Length",len(seq));c2.metric("GC %",f"{gc:.2f}");c3.metric("Protein Length",len(translate(seq)))
-        st.write("**RNA:**",seq.replace("T","U"));st.write("**Complement:**",comp);st.write("**Protein:**",translate(seq))
+        st.write("**RNA:**",seq.replace("T","U"));st.write("**Complement:**",comp)
+        st.write("**Protein:**",translate(seq))
         st.write("**PAM Sites NGG:**",[m.start()+1 for m in re.finditer(r"(?=[ATGC]GG)",seq)])
         st.write("**Possible Guides:**",[seq[i:i+20] for i in range(max(0,len(seq)-22)) if seq[i+21:i+23]=="GG"][:10])
     title=st.text_input("Record title",module);notes=st.text_area("Notes")
